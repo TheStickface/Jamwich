@@ -35,7 +35,7 @@ def points_rule(cfg: Config) -> str:
              if cfg.clean_bonus else "")
     return ("A PASS is squash-merged and earns the author points on [`BOARD.md`](BOARD.md) for each separate idea "
             f"in it: {tiers} for impact on the game (small, medium, large, judged by the inspector){bonus}. "
-            "Splitting work up earns nothing extra.")
+            "Splitting work up earns nothing extra. The scoring table is in [`BOARD.md`](BOARD.md).")
 
 
 def values(cfg: Config) -> dict[str, str]:
@@ -54,6 +54,7 @@ def values(cfg: Config) -> dict[str, str]:
         "MAX_PRS": str(cfg.max_open_prs),
         "DEPS_LABEL": cfg.deps_label,
         "POINTS_RULE": points_rule(cfg),
+        "SCORING": "\n".join(board.scoring_guide(cfg)),
         "LEADERBOARD": f"[![{cfg.name} leaderboard]({image})](BOARD.md)\n\n" if image else "",
     }
 

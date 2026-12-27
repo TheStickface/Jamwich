@@ -85,6 +85,8 @@ def test_points_math_and_board_render(jam):
     assert board.point_totals(cfg, state) == {"pal": 6, "host": 0}
     board.save(cfg, state)
     text = (jam.root / "BOARD.md").read_text(encoding="utf-8")
+    assert "## Scoring" in text and "| Medium | 3 | A complete new playable piece" in text
+    assert "Clean landing: +1 for each new idea" in text and "points first, then commits" in text
     assert "| 1 | @pal | 6 |" in text and "| 2 | @host | 0 |" in text and "**+6** for 2 ideas" in text
     assert board.load(cfg) == state
 

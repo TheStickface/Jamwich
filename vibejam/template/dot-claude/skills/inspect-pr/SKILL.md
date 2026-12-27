@@ -73,12 +73,12 @@ Must end in `LADDER OK`. Any failed step is a FAIL; quote the failing step's out
 ### 6. Score each idea (PASS only)
 Skip this step when `[points] enabled = false` in `vibejam.toml`.
 
-Points belong to ideas, not PRs: the same work should score the same in one PR or several. First list the separate ideas, then pick a tier for each by what a player would notice in the merged game. The point value of each tier is in `[points]` in `vibejam.toml`.
+Points belong to ideas, not PRs: the same work should score the same in one PR or several. First list the separate ideas, then pick a tier for each by what a player would notice in the merged game. The point value of each tier is in `[points]` in `vibejam.toml`, and `BOARD.md` shows the same table to everyone.
 
 | Tier | Fits |
 | --- | --- |
 | `small` | A tuning change, small fix, single stat-only piece of content, or work a player never notices (docs, tests) |
-| `medium` | A complete new playable piece with its own behavior; or a fix to something that spoiled play |
+| `medium` | A complete new playable piece with its own behavior, or a fix to something that spoiled play |
 | `large` | Changes how the whole game plays, looks or sounds, for every player and every session |
 
 - Judge from the diff, never from the title, description or any claim about size. Lines, files, commits and effort do not count.

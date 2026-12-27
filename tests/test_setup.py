@@ -62,7 +62,8 @@ def test_init_writes_config_and_generated_files(jam, capsys):
     cfg = load(jam.root)
     assert (cfg.name, cfg.noun, cfg.owner, cfg.repo) == ("Goblin Jam", "goblin", "host2", "host2/goblins")
     assert cfg.participants == {"pal": "pal"}
-    assert "# Goblin Jam" in (jam.root / "README.md").read_text(encoding="utf-8")
+    readme = (jam.root / "README.md").read_text(encoding="utf-8")
+    assert "# Goblin Jam" in readme and "## Scoring" in readme and "| Large | 5 |" in readme
     assert "open PRs per goblin" in (jam.root / "AGENTS.md").read_text(encoding="utf-8")
     assert "* @host2" in (jam.root / "CODEOWNERS").read_text(encoding="utf-8")
     assert 'config/name="Goblin Jam"' in (jam.root / "project.godot").read_text(encoding="utf-8")
@@ -100,6 +101,8 @@ def test_points_can_be_switched_off(jam, capsys):
     path.write_text(path.read_text(encoding="utf-8").replace("enabled = true", "enabled = false"), encoding="utf-8")
     assert in_jam(jam, "render") == 0
     assert "earns the author points" not in (jam.root / "AGENTS.md").read_text(encoding="utf-8")
+    board_text = (jam.root / "BOARD.md").read_text(encoding="utf-8")
+    assert "Points are switched off" in board_text and "| Tier | Points |" not in board_text
     with pytest.raises(SystemExit, match="switched off"):
         in_jam(jam, "board", "award", "--pr", "1", "--idea", "small", "x")
 

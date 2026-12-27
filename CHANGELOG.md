@@ -8,3 +8,5 @@ own engine provisioning and verification ladder, a generic slice contract, and t
 
 Everything runs locally by default (`vibejam check`, `vibejam inspect`, `vibejam leaderboard --publish`).
 The GitHub Actions workflows are an opt-in (`vibejam init --actions`).
+
+The jam README and `BOARD.md` carry a scoring guide generated from the `[points]` settings.

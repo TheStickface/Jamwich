@@ -57,4 +57,10 @@ Every numeric field a slice registers must sit inside the caps in the `[balance]
 3. Open a PR into `@@MAIN@@` and list each separate idea in the description.
 4. The owner checks open PRs with `vibejam inspect`, which records the result on your PR, and lands passing ones with `/inspect-pr`.
 
-The full rules are in [`AGENTS.md`](AGENTS.md). @@POINTS_RULE@@
+The full rules are in [`AGENTS.md`](AGENTS.md).
+
+## Scoring
+
+@@SCORING@@
+
+Standings and every scored PR are in [`BOARD.md`](BOARD.md).

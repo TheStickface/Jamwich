@@ -20,6 +20,13 @@ import json
 from .config import TIERS, Config
 from .util import gh_json
 
+# What each impact tier covers. The inspect-pr skill in the template uses the same wording.
+TIER_FITS = {
+    "small": "A tuning change, small fix, single stat-only piece of content, or work a player never notices "
+             "(docs, tests)",
+    "medium": "A complete new playable piece with its own behavior, or a fix to something that spoiled play",
+    "large": "Changes how the whole game plays, looks or sounds, for every player and every session",
+}
 FAIL_HEADING = "## Jam Inspector: FAIL"  # ci.HEADING and the inspect-pr skill use the same words
 
 
@@ -37,8 +44,28 @@ def save(cfg: Config, state: dict) -> None:
     render(cfg, state)
 
 
-def tier_text(cfg: Config) -> str:
-    return ", ".join(f"{tier} {cfg.impact[tier]}" for tier in TIERS)
+def scoring_guide(cfg: Config) -> list[str]:
+    """How points are earned and how the leaderboard ranks, as Markdown lines, from this jam's settings."""
+    if not cfg.points_enabled:
+        return ["Points are switched off for this jam. The leaderboard ranks everyone by commits in merged and "
+                "open PRs, and also shows open PRs and the date of the last commit."]
+    lines = ["Points belong to ideas, not PRs. Each separate idea in a PR that lands is scored by what a player "
+             "would notice in the game:", "",
+             "| Tier | Points | Fits |", "| --- | --- | --- |",
+             *(f"| {tier.capitalize()} | {cfg.impact[tier]} | {TIER_FITS[tier]} |" for tier in TIERS), ""]
+    if cfg.clean_bonus:
+        lines.append(f"- **Clean landing: +{cfg.clean_bonus} for each new idea** when the PR passes with no failed "
+                     "inspection by the owner. Automatic check comments never cost it.")
+    lines += [
+        "- **Splitting earns nothing extra.** The same work scores the same in one PR or several, and finishing "
+        "an idea that an earlier PR already scored earns only the difference between the two tiers.",
+        "- **Size does not count.** Lines, files, commits and effort are ignored, and so is anything the PR "
+        "says about itself. Between two tiers, the lower one is picked.",
+        "- **Points never decide PASS or FAIL.** One failing idea holds up the whole PR.",
+        "- **Leaderboard order:** points first, then commits in merged and open PRs. It also shows open PRs "
+        "and the date of the last commit.",
+    ]
+    return lines
 
 
 def parse_idea(cfg: Config, tier: str, reason: str) -> dict:
@@ -107,15 +134,14 @@ def leaderboard_url(cfg: Config) -> str:
 def render(cfg: Config, state: dict) -> None:
     totals = point_totals(cfg, state)
     ranked = sorted(totals.items(), key=lambda kv: (-kv[1], kv[0].lower()))
-    bonus = f", plus {cfg.clean_bonus} for a clean landing: passing with no failed inspection" if cfg.clean_bonus else ""
     lines = [f"# {cfg.name} Board", ""]
     if leaderboard_url(cfg):
         lines += [f"![Live leaderboard]({leaderboard_url(cfg)})", ""]
-    lines += [f"Each idea in an accepted PR earns its impact ({tier_text(cfg)}){bonus}. "
-              "Updated only by the PR inspector.", "",
+    lines += ["Updated only by the PR inspector.", "",
               f"| Rank | {cfg.noun.capitalize()} | Points |", "| --- | --- | --- |"]
     # Equal points share a rank; the live image breaks ties on commits.
     lines += [f"| {1 + sum(p > pts for p in totals.values())} | @{login} | {pts} |" for login, pts in ranked]
+    lines += ["", "## Scoring", "", *scoring_guide(cfg)]
     lines += ["", "## Accepted PRs", ""]
     if not state["history"]:
         lines.append("_None yet. Be the first._")
