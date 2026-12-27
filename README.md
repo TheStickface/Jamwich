@@ -39,7 +39,7 @@ The app is not code-signed, so Windows or macOS may warn before opening a copy t
 You need Python 3.11+, git, and the [GitHub CLI](https://cli.github.com) logged in.
 
 ```bash
-pip install "jamwich @ git+https://github.com/TheStickface/VibeJam-Core@v0.1.0"
+pip install "jamwich @ git+https://github.com/TheStickface/Jamwich@v0.1.0"
 jamwich new my-jam --name "My Jam"
 cd my-jam
 git init -b main
