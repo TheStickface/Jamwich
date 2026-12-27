@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from vibejam import scaffold
-from vibejam.config import CONFIG_NAME, load, set_value
+from jamwitch import scaffold
+from jamwitch.config import CONFIG_NAME, load, set_value
 
 
 def git(root: Path, *args: str) -> str:

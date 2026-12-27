@@ -7,9 +7,9 @@ import zipfile
 
 import pytest
 
-from vibejam import cli, scaffold
-from vibejam.adapters.godot import project_check, provision
-from vibejam.config import load
+from jamwitch import cli, scaffold
+from jamwitch.adapters.godot import project_check, provision
+from jamwitch.config import load
 
 
 def test_scaffold_has_no_leftover_placeholders_or_names(jam):
@@ -97,7 +97,7 @@ def test_invite_adds_participant(jam, capsys):
 
 
 def test_points_can_be_switched_off(jam, capsys):
-    path = jam.root / "vibejam.toml"
+    path = jam.root / "jamwitch.toml"
     path.write_text(path.read_text(encoding="utf-8").replace("enabled = true", "enabled = false"), encoding="utf-8")
     assert in_jam(jam, "render") == 0
     assert "earns the author points" not in (jam.root / "AGENTS.md").read_text(encoding="utf-8")

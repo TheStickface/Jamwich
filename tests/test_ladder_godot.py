@@ -1,11 +1,11 @@
-"""Runs the real engine. Skipped unless Godot is installed (vibejam provision) or VIBEJAM_GODOT is set."""
+"""Runs the real engine. Skipped unless Godot is installed (jamwitch provision) or JAMWITCH_GODOT is set."""
 
 from __future__ import annotations
 
 import pytest
 
-from vibejam import ladder, scaffold
-from vibejam.adapters.godot import provision
+from jamwitch import ladder, scaffold
+from jamwitch.adapters.godot import provision
 
 from conftest import Jam
 

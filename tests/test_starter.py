@@ -7,10 +7,10 @@ import tomllib
 
 import pytest
 
-from vibejam import cli, scaffold, wizard
-from vibejam.adapters.godot import project_check
-from vibejam.config import CONFIG_NAME, ConfigError, load, set_value
-from vibejam.wizard import Creation, Options, problems
+from jamwitch import cli, scaffold, wizard
+from jamwitch.adapters.godot import project_check
+from jamwitch.config import CONFIG_NAME, ConfigError, load, set_value
+from jamwitch.wizard import Creation, Options, problems
 
 STARTER_DIR = scaffold.STARTER_ROOT / "arena"
 

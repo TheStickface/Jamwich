@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from vibejam import gates, scaffold
+from jamwitch import gates, scaffold
 
 SLICE = "extends JamSlice\n\n\nfunc register(registry: Node) -> void:\n\t{body}\n"
 
@@ -50,7 +50,7 @@ def test_text_addressed_to_reviewer_is_flagged(jam):
 
 def test_protected_path_is_owner_only(jam):
     jam.branch()
-    jam.write("vibejam.toml", (jam.root / "vibejam.toml").read_text(encoding="utf-8") + "\n# tweak\n")
+    jam.write("jamwitch.toml", (jam.root / "jamwitch.toml").read_text(encoding="utf-8") + "\n# tweak\n")
     assert any("owner-only" in f for f in run(jam).fails)
     assert run(jam, author="host").fails == []
 

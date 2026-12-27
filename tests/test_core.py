@@ -4,8 +4,8 @@ import tomllib
 
 import pytest
 
-from vibejam import balance, board, ci, scope
-from vibejam.config import ConfigError, load, parse, set_value
+from jamwitch import balance, board, ci, scope
+from jamwitch.config import ConfigError, load, parse, set_value
 
 
 def test_template_config_loads(jam):
@@ -43,7 +43,7 @@ def test_balance_ranges_strictness_and_ratios(jam, tmp_path):
     assert any("volume is not a number" in f for f in fails)
     assert any("kind 'weapon' has no budget" in f for f in fails)
 
-    data = tomllib.loads((jam.root / "vibejam.toml").read_text(encoding="utf-8"))
+    data = tomllib.loads((jam.root / "jamwitch.toml").read_text(encoding="utf-8"))
     data["balance"] = {"strict": False, "kinds": {"weapon": {"damage": {"min": 1, "max": 60}}},
                        "ratios": [{"kind": "weapon", "label": "sheet DPS", "num": ["damage", "count"],
                                    "den": ["cooldown"], "max": 120}]}
@@ -123,7 +123,7 @@ def test_verdict_comment(jam):
     assert "a new greeting @\u200bhost" in body  # reviewer text cannot ping anyone
 
     verdict, body = ci.render(cfg, 7, "abcdef1234", REVIEW, "fail", "[FAIL] smoke test\nboom", "https://example/run")
-    assert verdict == "FAIL" and "    [FAIL] smoke test" in body and "vibejam ladder" in body
+    assert verdict == "FAIL" and "    [FAIL] smoke test" in body and "jamwitch ladder" in body
     assert body.startswith(board.FAIL_HEADING)
 
     verdict, body = ci.render(cfg, 7, "abcdef1234", None, "ok", "", "https://example/run", review_enabled=False)
@@ -131,7 +131,7 @@ def test_verdict_comment(jam):
 
 
 def test_local_check_comment(jam):
-    from vibejam import gates, inspect_pr
+    from jamwitch import gates, inspect_pr
     cfg = jam.cfg
     clean_report = gates.Report()
     passed, body = inspect_pr.render(cfg, "abcdef1234", clean_report, "ok", "")
@@ -148,7 +148,7 @@ def test_local_check_comment(jam):
     assert board.is_clean_landing(cfg, [{"author": {"login": "host"}, "body": body}])
 
     passed, body = inspect_pr.render(cfg, "abcdef1234", clean_report, "fail", "[FAIL] balance budget\n    too loud")
-    assert not passed and "    [FAIL] balance budget" in body and "vibejam ladder" in body
+    assert not passed and "    [FAIL] balance budget" in body and "jamwitch ladder" in body
     passed, body = inspect_pr.render(cfg, "abcdef1234", clean_report, "conflict", "core/main.gd")
     assert not passed and "Rebase onto main" in body
 
