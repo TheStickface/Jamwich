@@ -14,7 +14,8 @@ from vibejam.config import load
 
 def test_scaffold_has_no_leftover_placeholders_or_names(jam):
     names = {p.relative_to(jam.root).as_posix() for p in jam.root.rglob("*") if p.is_file() and ".git/" not in p.as_posix()}
-    for needed in (".github/workflows/pr-gates.yml", ".claude/skills/inspect-pr/SKILL.md", ".gitignore",
+    assert not any(n.startswith(".github/") for n in names)  # Actions are an opt-in
+    for needed in (".claude/skills/inspect-pr/SKILL.md", ".gitignore",
                    "core/contracts/jam_slice.gd", "slices/starter/hello/slice.gd", "BOARD.md", "requirements-jam.txt"):
         assert needed in names
     for rel in names:
@@ -47,7 +48,7 @@ def snapshot(jam) -> dict[str, bytes]:
 
 def test_init_dry_run_prints_commands_and_changes_nothing(jam, capsys):
     before = snapshot(jam)
-    assert in_jam(jam, "init", "--name", "Renamed", "--claude-review", "--dry-run") == 0
+    assert in_jam(jam, "init", "--name", "Renamed", "--actions", "--claude-review", "--dry-run") == 0
     out = capsys.readouterr().out
     assert snapshot(jam) == before
     assert "repos/host/test-jam/branches/main/protection" in out and "INSPECTOR_ENABLED" in out
@@ -65,6 +66,24 @@ def test_init_writes_config_and_generated_files(jam, capsys):
     assert "open PRs per goblin" in (jam.root / "AGENTS.md").read_text(encoding="utf-8")
     assert "* @host2" in (jam.root / "CODEOWNERS").read_text(encoding="utf-8")
     assert 'config/name="Goblin Jam"' in (jam.root / "project.godot").read_text(encoding="utf-8")
+
+
+def test_local_mode_sets_up_no_actions(jam, capsys):
+    assert in_jam(jam, "init", "--dry-run") == 0
+    out = capsys.readouterr().out
+    assert "branches/main/protection" in out and "INSPECTOR_ENABLED" not in out and "on your computer" in out
+    with pytest.raises(SystemExit, match="add --actions"):
+        in_jam(jam, "init", "--claude-review", "--dry-run")
+
+
+def test_actions_can_be_switched_on_and_off(jam, capsys):
+    workflows = jam.root / ".github" / "workflows"
+    assert in_jam(jam, "init", "--actions", "--skip-github", "--yes") == 0
+    assert sorted(p.name for p in workflows.glob("*.yml")) == ["leaderboard.yml", "pr-gates.yml", "pr-inspector.yml"]
+    assert "@@" not in (workflows / "pr-inspector.yml").read_text(encoding="utf-8")
+    assert load(jam.root).actions
+    assert in_jam(jam, "init", "--no-actions", "--skip-github", "--yes") == 0
+    assert list(workflows.glob("*.yml")) == [] and not load(jam.root).actions
 
 
 def test_invite_adds_participant(jam, capsys):

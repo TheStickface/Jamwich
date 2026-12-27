@@ -53,8 +53,13 @@ adapter = "godot"
 version = "@@ENGINE_VERSION@@"
 smoke_marker = "JAM_SMOKE_OK"
 
+[automation]
+# false: nothing runs on GitHub. The owner checks PRs with `vibejam inspect` on their own computer.
+# true: GitHub Actions workflows check every PR automatically. Private repos spend Actions minutes on this.
+actions = @@ACTIONS@@
+
 [inspector]
-claude_review = false          # true runs an automatic Claude review on every PR (needs the owner's token)
+claude_review = false          # true adds an automatic Claude review; needs actions = true and the owner's token
 model = "claude-opus-5-6"
 
 [contrib]

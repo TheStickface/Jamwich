@@ -1,15 +1,17 @@
 """Draw the live leaderboard image shown at the top of README.md and BOARD.md.
 
-  vibejam leaderboard --repo OWNER/NAME --out FILE
+  vibejam leaderboard --publish            draw it and push it to the `leaderboard` branch
+  vibejam leaderboard --out FILE           draw it to a file
 
 Ranked by points (board/points.json), then by commits in merged and open PRs. Each row also lists that
-participant's newest PR commits, leaving out merge and fixup commits. The leaderboard workflow publishes
-the image to the `leaderboard` branch, so refreshing it never adds commits to main.
+participant's newest PR commits, leaving out merge and fixup commits.
 """
 
 from __future__ import annotations
 
 import argparse
+import subprocess
+import tempfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -136,9 +138,42 @@ def draw(cfg: Config, rows: list[dict]) -> str:
     return "\n".join([*out, "</svg>"]) + "\n"
 
 
+def publish(cfg: Config, svg: str) -> None:
+    """Replace the `leaderboard` branch with one parentless commit holding the image.
+
+    It has its own branch so that refreshing it never adds commits to main or makes open PRs out of date.
+    """
+    root = cfg.root
+
+    def git(*args: str, stdin: str | None = None) -> str:
+        proc = subprocess.run(["git", *args], cwd=root, input=stdin, capture_output=True, text=True, encoding="utf-8")
+        if proc.returncode != 0:
+            raise SystemExit(f"git {args[0]} failed: {proc.stderr.strip()}")
+        return proc.stdout.strip()
+
+    with tempfile.TemporaryDirectory() as folder:
+        image = Path(folder) / "leaderboard.svg"
+        image.write_text(svg, encoding="utf-8", newline="\n")
+        blob = git("hash-object", "-w", str(image))
+    tree = git("mktree", stdin=f"100644 blob {blob}\tleaderboard.svg\n")
+    commit = git("-c", "user.name=jam-leaderboard", "-c", "user.email=leaderboard@localhost",
+                 "commit-tree", tree, "-m", "Update leaderboard")
+    git("push", "--quiet", "--force", "origin", f"{commit}:refs/heads/leaderboard")
+
+
 def cmd_leaderboard(cfg: Config, args: argparse.Namespace) -> int:
-    rows = standings(cfg, board.load(cfg), fetch_prs(cfg, args.repo))
-    Path(args.out).write_text(draw(cfg, rows), encoding="utf-8", newline="\n")
+    repo = args.repo or cfg.repo
+    if not repo:
+        raise SystemExit("No repository is set: pass --repo owner/name, or run `vibejam init`.")
+    if not args.out and not args.publish:
+        raise SystemExit("Nothing to do: pass --out FILE, --publish, or both.")
+    rows = standings(cfg, board.load(cfg), fetch_prs(cfg, repo))
+    svg = draw(cfg, rows)
+    if args.out:
+        Path(args.out).write_text(svg, encoding="utf-8", newline="\n")
+    if args.publish:
+        publish(cfg, svg)
+        print("Published to the leaderboard branch.")
     for row in rows:
         print(f"{row['rank']}. {row['login']}: {row['points']} points, {row['commits']} commits")
     return 0
@@ -146,6 +181,7 @@ def cmd_leaderboard(cfg: Config, args: argparse.Namespace) -> int:
 
 def add_parser(sub: argparse._SubParsersAction) -> None:
     parser = sub.add_parser("leaderboard", help="draw the leaderboard image")
-    parser.add_argument("--repo", required=True)
-    parser.add_argument("--out", required=True)
+    parser.add_argument("--repo", default="", help="owner/name (default: the jam's repository)")
+    parser.add_argument("--out", default="", help="write the image to this file")
+    parser.add_argument("--publish", action="store_true", help="push the image to the leaderboard branch")
     parser.set_defaults(fn=cmd_leaderboard)

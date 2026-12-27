@@ -93,17 +93,20 @@ def trim_log(log: str) -> str:
     return "\n".join(steps) + "\n" + detail[-LOG_LIMIT:]
 
 
-def cmd_ladder(cfg: Config, args: argparse.Namespace) -> int:
-    """Reports ok, conflict or fail as an output. A crash reports nothing, which publishes as INCOMPLETE."""
+def merge_ladder(cfg: Config, pr: int, head: str, main: str, fetch: bool = True) -> tuple[str, str]:
+    """Run the ladder on the result of merging `head` into `main`, in a throwaway worktree.
+
+    Returns ("ok" | "fail" | "conflict", log). The ladder itself runs from this checkout, not from the PR.
+    """
     root = cfg.root
-    if not args.no_fetch:
-        git_bytes("fetch", "--quiet", "origin", f"+refs/pull/{args.pr}/head:refs/remotes/pr/{args.pr}", cwd=root)
+    if fetch:
+        git_bytes("fetch", "--quiet", "origin", f"+refs/pull/{pr}/head:refs/remotes/pr/{pr}", cwd=root)
     tree = Path(tempfile.mkdtemp(prefix="jam-pr-")) / "merge"
-    git_bytes("-c", "core.autocrlf=false", "worktree", "add", "--quiet", "--detach", str(tree), args.main, cwd=root)
+    git_bytes("-c", "core.autocrlf=false", "worktree", "add", "--quiet", "--detach", str(tree), main, cwd=root)
     try:
         merge = subprocess.run(
             ["git", "-c", "core.autocrlf=false", "-c", "user.name=jam-inspector", "-c", "user.email=inspector@localhost",
-             "merge", "--no-ff", "--no-commit", args.head], cwd=tree, capture_output=True, text=True, encoding="utf-8")
+             "merge", "--no-ff", "--no-commit", head], cwd=tree, capture_output=True, text=True, encoding="utf-8")
         if merge.returncode != 0:
             conflicts = subprocess.run(["git", "diff", "--name-only", "--diff-filter=U"], cwd=tree,
                                        capture_output=True, text=True, encoding="utf-8").stdout.strip()
@@ -118,6 +121,12 @@ def cmd_ladder(cfg: Config, args: argparse.Namespace) -> int:
             result, log = ("ok" if run.returncode == 0 else "fail"), run.stdout
     finally:
         subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=root, capture_output=True)
+    return result, log
+
+
+def cmd_ladder(cfg: Config, args: argparse.Namespace) -> int:
+    """Reports ok, conflict or fail as an output. A crash reports nothing, which publishes as INCOMPLETE."""
+    result, log = merge_ladder(cfg, args.pr, args.head, args.main, fetch=not args.no_fetch)
     print(f"ladder result: {result}")
     set_output("result", result)
     set_output("log", trim_log(log) if result == "fail" else log[-LOG_LIMIT:])

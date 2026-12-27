@@ -5,7 +5,8 @@ Run a vibecode game jam with friends. Everyone, with their AI agent, adds isolat
 - **A slice contract.** Each participant works in `slices/<handle>/<idea>/`. The game discovers slices by folder, so nobody edits shared code to add content.
 - **Deterministic PR gates.** Owner-only paths, no executables or archives, no process spawning, networking or machine-identity calls, a per-person open PR limit, and approval for new packages.
 - **A verification ladder.** Scope lint, project check, parse gate, smoke test, and a balance budget checked against what the running game actually registered.
-- **An optional AI inspector.** A read-only Claude review on every PR, plus an `/inspect-pr` skill the owner uses to land PRs.
+- **Runs on your computer.** Nothing needs a CI service: participants run `vibejam check` before they push, and the owner runs `vibejam inspect` to check open PRs and record the result on GitHub. GitHub Actions workflows are an opt-in.
+- **An AI inspector.** An `/inspect-pr` skill the owner uses to review and land PRs, plus an optional read-only Claude review in Actions.
 - **A points board and live leaderboard**, which can be switched off.
 
 Godot 4 is the first supported engine. The jam machinery is engine-neutral; engine checks live in an adapter.
@@ -20,7 +21,7 @@ vibejam new my-jam --name "My Jam"
 cd my-jam
 git init -b main
 gh repo create my-jam --private --source . --push
-vibejam init        # configures the jam, protects main, switches the inspector on
+vibejam init        # configures the jam and protects main
 vibejam invite <friend's GitHub login>
 ```
 
@@ -36,10 +37,13 @@ vibejam invite <friend's GitHub login>
 | `vibejam doctor` | Report what is still missing from the setup |
 | `vibejam provision` | Install the pinned engine build, checked against its published SHA-512 |
 | `vibejam play`, `vibejam editor` | Run the game, or open it in the engine's editor |
+| `vibejam check` | For participants, before pushing: the PR gates on your branch, then the ladder |
+| `vibejam inspect --all [--ladder]` | For the owner: check open PRs, set the `gates` status and comment on failures |
 | `vibejam ladder [--root PATH]` | Run every verification step; ends in `LADDER OK` or `LADDER FAIL` |
 | `vibejam gates diff --base A --head B --author LOGIN` | Run the PR gates on two local refs |
 | `vibejam gates pr --pr N` | Run the PR gates on a GitHub PR |
 | `vibejam board award/render/audit` | Award points for a merged PR and rebuild `BOARD.md` |
+| `vibejam leaderboard --publish` | Draw the leaderboard image and push it to the `leaderboard` branch |
 | `vibejam render` | Rewrite the generated files after editing `vibejam.toml` |
 
 ## How a jam repo is laid out
@@ -50,7 +54,7 @@ AGENTS.md, README.md          rules and game description that people and agents 
 core/                         the shared game; contracts/jam_slice.gd and autoloads/jam_registry.gd
 slices/<handle>/<idea>/       one folder per idea; slice.gd extends JamSlice
 tests/                        smoke_test.gd, dump_registry.gd, and any *_test.gd
-.github/workflows/            PR gates, unattended inspector, leaderboard
+.github/workflows/            only with Actions switched on: PR gates, unattended inspector, leaderboard
 .claude/skills/inspect-pr/    the owner's landing procedure
 ```
 
@@ -72,15 +76,24 @@ cooldown = { min = 0.2, max = 10 }
 
 ## How PRs are judged
 
-Workflows use `pull_request_target`, so the workflow files, the config and this tooling always come from the main branch: a PR cannot change the rules it is judged by. PR content is read as data. The only job that runs PR code is the ladder, which holds no secrets and drops the repository token first.
+By default everything runs locally and costs nothing:
 
-The unattended inspector posts a PASS, FAIL or INCOMPLETE comment. It never approves, merges or awards points; the owner lands PRs with `/inspect-pr`. The Claude review is off by default. To use it, run `vibejam init --claude-review` and store your token as the command explains.
+1. A participant commits and runs `vibejam check`: the gates on their branch, then the ladder.
+2. The owner runs `vibejam inspect --all` from an up-to-date main checkout. The gates read each PR as data, using the config and tooling from main, so a PR cannot change the rules it is judged by. The result is recorded as the `gates` commit status, which branch protection can require, and failures get a "Jam check" comment.
+3. `vibejam inspect --all --ladder` also runs each passing PR's code through the ladder, in a throwaway merge worktree on the owner's computer. The gates block process spawning, networking and native extensions before any PR code runs, but read the diff of a PR you do not trust first.
+4. The owner lands PRs with `/inspect-pr`, which awards points and republishes the leaderboard.
+
+### Optional: GitHub Actions
+
+`vibejam init --actions` adds three workflows that do steps 2 and 3 on every push, plus the leaderboard. They are free on public repos; private repos spend Actions minutes. The workflows use `pull_request_target`, so the workflow files, the config and the tooling always come from the main branch. The only job that runs PR code is the ladder, which holds no secrets and drops the repository token first. The unattended inspector posts a PASS, FAIL or INCOMPLETE comment and never approves, merges or awards points. `vibejam init --actions --claude-review` adds a read-only Claude review to it; store your token as the command explains.
 
 ## Limits in this version
 
 - Participants need write access and push branches to the jam repo. Fork-based jams with untrusted contributors are not supported yet.
 - Godot is the only engine adapter.
 - The live leaderboard image is served from a branch of the jam repo, so it shows in the README only for public repos.
+- Branch protection on a private repo needs a paid GitHub plan. Without it, GitHub does not stop anyone with write access from pushing to main.
+- A jam repo installs this tooling from this repository, so participants need read access to it while it is private.
 - The template ships no game: the main scene lists what the slices registered. The owner builds or describes the game first.
 
 ## Development

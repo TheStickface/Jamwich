@@ -6,7 +6,7 @@ import argparse
 import subprocess
 import sys
 
-from . import __version__, board, ci, gates, ladder, leaderboard, scope, setup_repo
+from . import __version__, board, ci, gates, inspect_pr, ladder, leaderboard, scope, setup_repo
 from .adapters.base import get_adapter
 from .config import Config, ConfigError, load
 from .util import utf8_streams
@@ -21,6 +21,26 @@ def cmd_scope(cfg: Config, _args: argparse.Namespace) -> int:
     fails = scope.check(cfg, cfg.root)
     print("\n".join(fails) if fails else "scope lint: OK")
     return 1 if fails else 0
+
+
+def cmd_check(cfg: Config, args: argparse.Namespace) -> int:
+    """What a participant runs before pushing: the PR gates on their branch, then the ladder."""
+    from .util import sh
+    author = args.author or setup_repo.gh_text("api", "user", "--jq", ".login")
+    if not author:
+        raise SystemExit("Pass --author with your GitHub login, or log in with `gh auth login`.")
+    main = f"origin/{cfg.main_branch}"
+    subprocess.run(["git", "fetch", "--quiet", "origin", cfg.main_branch], cwd=cfg.root, capture_output=True)
+    if sh("git", "status", "--porcelain", cwd=cfg.root).strip():
+        print("Note: uncommitted changes are tested by the ladder but not seen by the gates. Commit first.\n")
+    rep = gates.Report(f"{cfg.name} PR gates")
+    base = sh("git", "merge-base", main, "HEAD", cwd=cfg.root).strip()
+    gates.run_gates(cfg, base, "HEAD", author, False, rep)
+    print(rep.render())
+    code = ladder.run(cfg, cfg.root)
+    ok = not rep.fails and code == 0
+    print("\nCHECK " + ("OK: ready to push" if ok else "FAIL: fix the items above before opening a PR"))
+    return 0 if ok else 1
 
 
 def engine_run(cfg: Config, extra: list[str]) -> int:
@@ -48,6 +68,10 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("play", help="run the game").set_defaults(fn=cmd_play)
     sub.add_parser("editor", help="open the project in the engine's editor").set_defaults(fn=cmd_editor)
     sub.add_parser("scope", help="run the scope lint alone").set_defaults(fn=cmd_scope)
+    check = sub.add_parser("check", help="run the PR gates and the ladder on your branch before you push")
+    check.add_argument("--author", default="", help="your GitHub login (default: the gh login)")
+    check.set_defaults(fn=cmd_check)
+    inspect_pr.add_parser(sub)
     ladder.add_parser(sub)
     gates.add_parser(sub)
     board.add_parser(sub)

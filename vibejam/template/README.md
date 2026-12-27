@@ -53,8 +53,8 @@ Every numeric field a slice registers must sit inside the caps in the `[balance]
 ## Submitting a PR
 
 1. Branch in this repo (no forks) and keep your work in your slice folder.
-2. Run `vibejam ladder`; it must end in `LADDER OK`.
+2. Commit, then run `vibejam check`; it must end in `CHECK OK`.
 3. Open a PR into `@@MAIN@@` and list each separate idea in the description.
-4. The gates run automatically. The owner lands passing PRs with `/inspect-pr`.
+4. The owner checks open PRs with `vibejam inspect`, which records the result on your PR, and lands passing ones with `/inspect-pr`.
 
 The full rules are in [`AGENTS.md`](AGENTS.md). @@POINTS_RULE@@

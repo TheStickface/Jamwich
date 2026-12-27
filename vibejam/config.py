@@ -61,6 +61,7 @@ class Config:
     claude_review: bool
     inspector_model: str
     contrib_mode: str
+    actions: bool
     max_lines: dict[str, int]
     domains: dict[str, list[str]]
     forbid: list[Forbid]
@@ -177,6 +178,7 @@ def parse(data: dict[str, Any], root: Path) -> Config:
         claude_review=bool(inspector.get("claude_review", False)),
         inspector_model=str(inspector.get("model", "claude-opus-5-6")),
         contrib_mode=mode,
+        actions=bool(_table(data, "automation").get("actions", False)),
         max_lines={k: int(v) for k, v in _table(scope, "max_lines").items()},
         domains=domains,
         forbid=forbid,

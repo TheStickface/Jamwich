@@ -128,6 +128,29 @@ def test_verdict_comment(jam):
     assert verdict == "PASS" and "no automatic review is set up" in body and "Suggested points" not in body
 
 
+def test_local_check_comment(jam):
+    from vibejam import gates, inspect_pr
+    cfg = jam.cfg
+    clean_report = gates.Report()
+    passed, body = inspect_pr.render(cfg, "abcdef1234", clean_report, "ok", "")
+    assert passed and body.startswith("## Jam check: PASS  (commit abcdef1)")
+    assert not body.startswith(board.FAIL_HEADING)  # an automatic check never costs a clean landing
+
+    bad = gates.Report()
+    bad.fails.append("`x.gd`: spawns processes: `OS.execute(\"a\")` ``` @someone")
+    passed, body = inspect_pr.render(cfg, "abcdef1234", bad, "blocked", "")
+    assert not passed and "## Jam check: FAIL" in body and "Not run: fix the gates first" in body
+    report_lines = [ln for ln in body.splitlines() if "spawns processes" in ln]
+    assert report_lines and all(ln.startswith("    ") for ln in report_lines)  # PR text stays inside a code block
+    assert not board.is_clean_landing(cfg, [{"author": {"login": "host"}, "body": "## Jam Inspector: FAIL"}])
+    assert board.is_clean_landing(cfg, [{"author": {"login": "host"}, "body": body}])
+
+    passed, body = inspect_pr.render(cfg, "abcdef1234", clean_report, "fail", "[FAIL] balance budget\n    too loud")
+    assert not passed and "    [FAIL] balance budget" in body and "vibejam ladder" in body
+    passed, body = inspect_pr.render(cfg, "abcdef1234", clean_report, "conflict", "core/main.gd")
+    assert not passed and "Rebase onto main" in body
+
+
 def test_clean_strips_links_tokens_and_markup():
     out = ci.clean("see https://evil.example/x  ghp_abcdef123 <b> | ![img]")
     assert "http" not in out and "ghp_" not in out and "<" not in out and "\\|" in out

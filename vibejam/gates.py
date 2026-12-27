@@ -176,12 +176,18 @@ def deps_label_by_owner(cfg: Config, repo: str, number: int) -> bool:
     return approved
 
 
-def cmd_pr(cfg: Config, args: argparse.Namespace) -> int:
+def resolve_repo(cfg: Config, repo: str = "") -> str:
+    return (repo or cfg.repo
+            or sh("gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner", cwd=cfg.root).strip())
+
+
+def check_pr(cfg: Config, repo: str, number: int, enforce_pr_limit: bool = False) -> tuple[Report, dict]:
+    """Run every gate on one GitHub PR. Returns the report and the PR (with `closed` set if it was closed)."""
     rep = Report(f"{cfg.name} PR gates")
     root = cfg.root
-    repo = args.repo or sh("gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner", cwd=root).strip()
-    pr: dict = gh_json("pr", "view", str(args.pr), "--repo", repo, "--json",  # type: ignore[assignment]
+    pr: dict = gh_json("pr", "view", str(number), "--repo", repo, "--json",  # type: ignore[assignment]
                        "number,author,headRefOid,baseRefName,isDraft,state,isCrossRepository,title", cwd=root)
+    pr["closed"] = False
     author = pr["author"]["login"]
     main = cfg.main_branch
     if pr["state"] != "OPEN":
@@ -195,23 +201,28 @@ def cmd_pr(cfg: Config, args: argparse.Namespace) -> int:
 
     listed: list = gh_json("pr", "list", "--repo", repo, "--state", "open", "--author", author,  # type: ignore[assignment]
                            "--json", "number", cwd=root)
-    older = sorted(p["number"] for p in listed if p["number"] < args.pr)
+    older = sorted(p["number"] for p in listed if p["number"] < number)
     if len(older) >= cfg.max_open_prs:
         msg = (f"Limit of {cfg.max_open_prs} open PRs: @{author} already has "
                f"{', '.join(f'PR {n}' for n in older)} open. Land or close one of those first, or push this work to one of them.")
         rep.fails.append(msg)
-        if args.enforce_pr_limit:
-            sh("gh", "pr", "close", str(args.pr), "--repo", repo, "--comment",
+        if enforce_pr_limit:
+            sh("gh", "pr", "close", str(number), "--repo", repo, "--comment",
                f"Closed by the {cfg.name} inspector. {msg}", cwd=root)
-            print(rep.render())
-            return 1
+            pr["closed"] = True
+            return rep, pr
 
-    head_ref = f"refs/remotes/pr/{args.pr}"
+    head_ref = f"refs/remotes/pr/{number}"
     sh("git", "fetch", "--quiet", "origin", f"+refs/heads/{main}:refs/remotes/origin/{main}",
-       f"+refs/pull/{args.pr}/head:{head_ref}", cwd=root)
+       f"+refs/pull/{number}/head:{head_ref}", cwd=root)
     base = sh("git", "merge-base", f"origin/{main}", head_ref, cwd=root).strip()
-    run_gates(cfg, base, head_ref, author, deps_label_by_owner(cfg, repo, args.pr), rep)
+    run_gates(cfg, base, head_ref, author, deps_label_by_owner(cfg, repo, number), rep)
     rep.notes.append(f"head `{pr['headRefOid']}` vs merge-base `{base[:10]}`, author @{author}")
+    return rep, pr
+
+
+def cmd_pr(cfg: Config, args: argparse.Namespace) -> int:
+    rep, _pr = check_pr(cfg, resolve_repo(cfg, args.repo), args.pr, args.enforce_pr_limit)
     return finish(rep, args)
 
 

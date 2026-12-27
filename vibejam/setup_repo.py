@@ -52,10 +52,11 @@ def github_commands(cfg: Config) -> list[Command]:
         Command(f"protect {main}: PRs only, owner approval, passing gates",
                 ["gh", "api", "-X", "PUT", f"repos/{repo}/branches/{main}/protection", "--input", "-"],
                 json.dumps(protection)),
-        Command("turn the unattended inspector on",
-                ["gh", "variable", "set", "INSPECTOR_ENABLED", "--repo", repo, "--body", "true"]),
     ]
-    if cfg.claude_review:
+    if cfg.actions:
+        cmds.append(Command("turn the unattended inspector on",
+                            ["gh", "variable", "set", "INSPECTOR_ENABLED", "--repo", repo, "--body", "true"]))
+    if cfg.actions and cfg.claude_review:
         cmds += [
             Command(f"create the inspector environment, usable from {main} only",
                     ["gh", "api", "-X", "PUT", f"repos/{repo}/environments/inspector", "--input", "-"],
@@ -103,6 +104,9 @@ def cmd_init(cfg: Config, args: argparse.Namespace) -> int:
     repo = ask("GitHub repository (owner/name)", repo, interactive)
     version = args.engine_version or cfg.engine_version
     review = cfg.claude_review if args.claude_review is None else args.claude_review
+    actions = cfg.actions if args.actions is None else args.actions
+    if review and not actions:
+        raise SystemExit("The automatic Claude review runs in GitHub Actions: add --actions, or leave the review off.")
     if not owner:
         raise SystemExit("The owner's GitHub login is needed: pass --owner, or log in with `gh auth login`.")
 
@@ -111,11 +115,13 @@ def cmd_init(cfg: Config, args: argparse.Namespace) -> int:
     for section, key, value in (("jam", "name", toml_string(name)), ("jam", "noun", toml_string(noun)),
                                 ("jam", "owner", toml_string(owner)), ("jam", "repo", toml_string(repo)),
                                 ("engine", "version", toml_string(version)),
-                                ("inspector", "claude_review", "true" if review else "false")):
+                                ("inspector", "claude_review", "true" if review else "false"),
+                                ("automation", "actions", "true" if actions else "false")):
         text = set_value(text, section, key, value)
 
     print(f"{name}: owner @{owner}, repository {repo or '(not set)'}, {noun}s, Godot {version}, "
-          f"Claude review {'on' if review else 'off'}")
+          f"checks run {'in GitHub Actions' if actions else 'on your computer'}"
+          f"{', Claude review on' if review else ''}")
     if args.dry_run:
         print(f"\nDry run: {CONFIG_NAME} and the generated files would be rewritten. Nothing was changed.")
         cfg = _preview(cfg, text)
@@ -146,6 +152,8 @@ def cmd_init(cfg: Config, args: argparse.Namespace) -> int:
     if not args.dry_run:
         print(f"\nNext: describe the game in README.md, commit and push to {cfg.main_branch}, "
               "then add people with `vibejam invite <login>`.")
+        if not actions:
+            print("Check open PRs with `vibejam inspect --all`; nothing runs on GitHub.")
     return 1 if failed else 0
 
 
@@ -215,9 +223,10 @@ def cmd_doctor(cfg: Config, _args: argparse.Namespace) -> int:
                            "--jq", ".required_status_checks.contexts | join(\",\")")
         add(f"{cfg.main_branch} is protected and requires the gates check", "gates" in contexts.split(","),
             "push the branch, then run: vibejam init (needs a public repo or a paid GitHub plan)")
-        add("the unattended inspector is switched on",
-            gh_text("variable", "get", "INSPECTOR_ENABLED", "--repo", cfg.repo) == "true", "run: vibejam init")
-        if cfg.claude_review:
+        if cfg.actions:
+            add("the unattended inspector is switched on",
+                gh_text("variable", "get", "INSPECTOR_ENABLED", "--repo", cfg.repo) == "true", "run: vibejam init")
+        if cfg.actions and cfg.claude_review:
             add("the inspector environment exists",
                 bool(gh_text("api", f"repos/{cfg.repo}/environments/inspector", "--jq", ".name")), "run: vibejam init")
             secrets = gh_text("secret", "list", "--env", "inspector", "--repo", cfg.repo)
@@ -233,7 +242,8 @@ def cmd_doctor(cfg: Config, _args: argparse.Namespace) -> int:
 def cmd_new(args: argparse.Namespace) -> int:
     from pathlib import Path
     dest = Path(args.folder).resolve()
-    cfg = scaffold.create(dest, name=args.name or dest.name, owner=args.owner, repo=args.repo, noun=args.noun)
+    cfg = scaffold.create(dest, name=args.name or dest.name, owner=args.owner, repo=args.repo, noun=args.noun,
+                          actions=args.actions)
     print(f"Created {cfg.name} in {dest}")
     print("Next: cd there, `git init`, create the GitHub repo, then run `vibejam init`.")
     return 0
@@ -246,6 +256,7 @@ def add_parsers(sub: argparse._SubParsersAction) -> None:
     new.add_argument("--owner", default="")
     new.add_argument("--repo", default="")
     new.add_argument("--noun", default="jammer")
+    new.add_argument("--actions", action="store_true", help="include the GitHub Actions workflows")
     new.set_defaults(fn=cmd_new, no_config=True)
 
     init = sub.add_parser("init", help="configure this jam and set up its GitHub repo")
@@ -254,6 +265,8 @@ def add_parsers(sub: argparse._SubParsersAction) -> None:
     init.add_argument("--repo", default="", help="owner/name on GitHub")
     init.add_argument("--noun", default="", help="what a participant is called")
     init.add_argument("--engine-version", default="")
+    init.add_argument("--actions", action=argparse.BooleanOptionalAction, default=None,
+                      help="check every PR automatically with GitHub Actions (uses Actions minutes on private repos)")
     init.add_argument("--claude-review", action=argparse.BooleanOptionalAction, default=None)
     init.add_argument("--keep-readme", action="store_true", help="do not rewrite README.md")
     init.add_argument("--skip-github", action="store_true", help="only write files")

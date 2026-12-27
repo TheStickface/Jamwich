@@ -5,3 +5,6 @@
 First version. The jam machinery was extracted from the BozyJam project and generalized: config-driven
 gates, points board and leaderboard, unattended inspector, `/inspect-pr` skill, a Godot adapter with its
 own engine provisioning and verification ladder, a generic slice contract, and the `vibejam` onboarding CLI.
+
+Everything runs locally by default (`vibejam check`, `vibejam inspect`, `vibejam leaderboard --publish`).
+The GitHub Actions workflows are an opt-in (`vibejam init --actions`).

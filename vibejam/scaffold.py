@@ -15,6 +15,7 @@ PLACEHOLDER = re.compile(r"@@([A-Z_]+)@@")
 GENERATED = ["AGENTS.md", "CLAUDE.md", "CODEOWNERS", "requirements-jam.txt", "slices/README.md",
              ".claude/skills/inspect-pr/SKILL.md", ".github/workflows/*.yml"]
 README = "README.md"
+WORKFLOWS = ".github/workflows/*.yml"
 
 
 def template_files() -> list[tuple[Path, str]]:
@@ -77,26 +78,34 @@ def jam_path(cfg: Config, rel: str) -> str:
 
 
 def render(cfg: Config, only: list[str] | None = None) -> list[str]:
-    """Write template files into the jam. `only` limits it to matching template paths."""
+    """Write template files into the jam. `only` limits it to matching template paths.
+
+    The GitHub Actions workflows are written only when [automation] actions is on, and removed when it is off.
+    """
     vals, written = values(cfg), []
     for src, rel in template_files():
         if rel == CONFIG_NAME or (only is not None and not matches(rel, only)):
             continue
         target = jam_path(cfg, rel)
+        if matches(rel, [WORKFLOWS]) and not cfg.actions:
+            (cfg.root / target).unlink(missing_ok=True)
+            continue
         write_file(cfg.root / target, render_text(src.read_text(encoding="utf-8"), vals))
         written.append(target)
     return written
 
 
 def create(dest: Path, name: str, owner: str = "", repo: str = "", noun: str = "jammer", main: str = "main",
-           slices: str = "slices", engine_version: str = "4.8-stable", tooling: str = DEFAULT_INSTALL) -> Config:
+           slices: str = "slices", engine_version: str = "4.8-stable", tooling: str = DEFAULT_INSTALL,
+           actions: bool = False) -> Config:
     """Write a new jam into an empty (or missing) folder."""
     if dest.exists() and any(p.name != ".git" for p in dest.iterdir()):
         raise SystemExit(f"{dest} is not empty; choose a new folder.")
     dest.mkdir(parents=True, exist_ok=True)
     toml = render_text((TEMPLATE / CONFIG_NAME).read_text(encoding="utf-8"), {
         "JAM_NAME": name.replace('"', "'"), "OWNER": owner, "REPO": repo, "MAIN": main, "NOUN": noun,
-        "SLICES": slices, "ENGINE_VERSION": engine_version, "TOOLING": tooling})
+        "SLICES": slices, "ENGINE_VERSION": engine_version, "TOOLING": tooling,
+        "ACTIONS": "true" if actions else "false"})
     write_file(dest / CONFIG_NAME, toml)
     cfg = load(dest)
     render(cfg)

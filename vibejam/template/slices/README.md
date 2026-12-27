@@ -12,6 +12,6 @@ Rules for conflict-free parallel PRs:
 - Keep all code, scenes and assets for your idea inside your own slice folder.
 - Extend `JamSlice` in `slice.gd`. `JamRegistry` discovers it at startup, so never edit `core/` to add your feature.
 - Leave `starter/hello/` in place: it is the reference slice, and the smoke test depends on it.
-- Before opening a PR, run `vibejam ladder`.
+- Before opening a PR, commit and run `vibejam check`.
 
 Balance limits and PR rules: [main README](../README.md) and [AGENTS.md](../AGENTS.md).

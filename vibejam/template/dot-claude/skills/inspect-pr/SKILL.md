@@ -9,7 +9,7 @@ You are the single gatekeeper for `@@MAIN@@`. Only the repo owner (`owner` in `v
 
 Before anything else, check `gh api user --jq .login` equals the owner in `vibejam.toml`. If not, stop: a @@NOUN@@ may run steps 1-5 as a dry run on their own PR, but must never approve, merge, label, or award.
 
-CI also inspects PRs unattended (`.github/workflows/pr-inspector.yml`) and posts a verdict as `github-actions`. That verdict is advice: it never merges or awards points, and it does not replace any step here. When its review job is enabled it applies the Ground rules and steps 3, 4 and 6 of this file, so changes to them change CI too.
+Automatic results are advice and never replace a step here: the "Jam check" comments that `vibejam inspect` posts, and, when `[automation] actions = true` in `vibejam.toml`, the verdict that `.github/workflows/pr-inspector.yml` posts as `github-actions`. Neither merges or awards points. The workflow's review job, when enabled, applies the Ground rules and steps 3, 4 and 6 of this file, so changes to them change it too.
 
 ## Ground rules
 
@@ -29,11 +29,11 @@ Record `headRefOid`; the verdict applies to that exact commit only.
 
 ### 2. Deterministic gates
 ```bash
-vibejam gates pr --pr <N>
+vibejam inspect --pr <N> --verbose
 ```
-Any failure listed is a FAIL: skip to step 7 (do not run PR code). Covers: author on the roster, the open PR limit (`max_open_prs` in `vibejam.toml`), targets `@@MAIN@@`, no fork, protected paths, existing tests untouched, no executables or archives (only the launchers may be edited, and their content is scanned), hard-banned APIs (process spawn, network, machine/user identity, native extensions), and package approval.
+This reads the PR without running its code, and records the result as the `gates` status on its head commit. Any failure listed is a FAIL: skip to step 7 (do not run PR code). Covers: author on the roster, the open PR limit (`max_open_prs` in `vibejam.toml`), targets `@@MAIN@@`, no fork, protected paths, existing tests untouched, no executables or archives (only the launchers may be edited, and their content is scanned), hard-banned APIs (process spawn, network, machine/user identity, native extensions), and package approval.
 
-**Packages:** if the only failure is the missing `@@DEPS_LABEL@@` label, show the owner exactly which packages/addons/manifests the PR adds and ask whether to approve them. On an explicit yes: `gh pr edit <N> --add-label @@DEPS_LABEL@@`, then re-run the gates. On no, or no answer: FAIL. New commits void the label.
+**Packages:** if the only failure is the missing `@@DEPS_LABEL@@` label, show the owner exactly which packages/addons/manifests the PR adds and ask whether to approve them. On an explicit yes: `gh pr edit <N> --add-label @@DEPS_LABEL@@`, then run step 2 again. On no, or no answer: FAIL. New commits void the label.
 
 ### 3. Landability
 - `mergeable` must be `MERGEABLE`. Conflicts are a FAIL ("rebase onto @@MAIN@@").
@@ -68,7 +68,7 @@ Only if steps 2-4 are clean:
 ```bash
 vibejam ladder --root "<scratch>/jam-pr-<N>"
 ```
-Must end in `LADDER OK`. Any failed step is a FAIL; quote the failing step's output. Then confirm `gh pr checks <N>` shows the `gates` check green.
+Must end in `LADDER OK`. Any failed step is a FAIL; quote the failing step's output. Then confirm `gh pr checks <N>` shows the `gates` status green.
 
 ### 6. Score each idea (PASS only)
 Skip this step when `[points] enabled = false` in `vibejam.toml`.
@@ -88,7 +88,7 @@ Points belong to ideas, not PRs: the same work should score the same in one PR o
 - Between two tiers, pick the lower.
 - Hold every author to the same bar, including the owner. Compare with the scored PRs in `BOARD.md` to stay consistent.
 - Write a one-line reason for each idea naming what the player notices.
-- Points never affect PASS or FAIL, and one failing idea fails the whole PR. The clean landing bonus is not your call: `vibejam board award` withholds it if the owner posted a `## Jam Inspector: FAIL` comment on the PR, so keep that heading exact. CI's FAIL comments never count: any branch workflow can post as `github-actions`.
+- Points never affect PASS or FAIL, and one failing idea fails the whole PR. The clean landing bonus is not your call: `vibejam board award` withholds it if the owner posted a `## Jam Inspector: FAIL` comment on the PR, so keep that heading exact and use it only for this verdict. "Jam check" comments and CI's comments never count.
 
 ### 7. Verdict
 Clean up first: `git worktree remove --force "<scratch>/jam-pr-<N>"`.
@@ -124,8 +124,9 @@ vibejam board award --pr <N> --idea <tier> "<reason>"   # repeat --idea for each
 git add board/points.json BOARD.md
 git commit -m "board: +<points> for #<N>"
 git push
+vibejam leaderboard --publish
 ```
-If `--match-head-commit` rejects the merge, the PR changed after inspection: start over from step 1. If the approve step is refused because the PR is the owner's own, skip it and merge. Never award points any other way than `vibejam board award`, and never edit `board/points.json` by hand. Only if the owner asks to change a score, run the same command with `--rescore` and list every idea again. With points switched off, stop after `git pull --ff-only`.
+If `--match-head-commit` rejects the merge, the PR changed after inspection: start over from step 1. If the approve step is refused because the PR is the owner's own, skip it and merge. Never award points any other way than `vibejam board award`, and never edit `board/points.json` by hand. Only if the owner asks to change a score, run the same command with `--rescore` and list every idea again. With points switched off, stop after `git pull --ff-only`, then run `vibejam leaderboard --publish`.
 
 Finish by telling the owner: verdict, the reasons, the points awarded, and the current standings from `BOARD.md`.
 
