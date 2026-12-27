@@ -1,0 +1,41 @@
+name: PR gates
+
+# pull_request_target runs this workflow and the jam tooling from the main branch, never from the PR,
+# so a PR cannot edit its own rules. PR content is only read through git objects; it is never executed.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+
+concurrency:
+  group: pr-gates-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: @@MAIN@@
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the jam tooling
+        run: pip install -r requirements-jam.txt
+      - name: Run deterministic gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: >
+          vibejam gates pr
+          --pr "$PR_NUMBER"
+          --repo "$GITHUB_REPOSITORY"
+          --enforce-pr-limit
+          --summary-file "$GITHUB_STEP_SUMMARY"

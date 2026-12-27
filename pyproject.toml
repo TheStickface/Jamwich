@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vibejam-core"
+version = "0.1.0"
+description = "Run a vibecode game jam with friends: isolated slices, PR gates, an optional AI inspector and a points board."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+vibejam = "vibejam.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["vibejam*"]
+
+[tool.setuptools.package-data]
+vibejam = ["template/**/*", "adapters/godot/*.gd"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

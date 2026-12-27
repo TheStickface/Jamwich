@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+import hashlib
+import io
+import os
+import zipfile
+
+import pytest
+
+from vibejam import cli, scaffold
+from vibejam.adapters.godot import project_check, provision
+from vibejam.config import load
+
+
+def test_scaffold_has_no_leftover_placeholders_or_names(jam):
+    names = {p.relative_to(jam.root).as_posix() for p in jam.root.rglob("*") if p.is_file() and ".git/" not in p.as_posix()}
+    for needed in (".github/workflows/pr-gates.yml", ".claude/skills/inspect-pr/SKILL.md", ".gitignore",
+                   "core/contracts/jam_slice.gd", "slices/starter/hello/slice.gd", "BOARD.md", "requirements-jam.txt"):
+        assert needed in names
+    for rel in names:
+        data = (jam.root / rel).read_bytes()
+        assert not scaffold.PLACEHOLDER.search(data.decode("utf-8")), rel
+    assert b"\r\n" in (jam.root / "launcher.bat").read_bytes()
+    assert b"\r\n" not in (jam.root / "launcher.sh").read_bytes()
+    assert "* @host" in (jam.root / "CODEOWNERS").read_text(encoding="utf-8")
+
+
+def test_new_refuses_a_folder_with_files(tmp_path):
+    (tmp_path / "x.txt").write_text("hi")
+    with pytest.raises(SystemExit):
+        scaffold.create(tmp_path, name="X")
+
+
+def in_jam(jam, *argv: str) -> int:
+    before = os.getcwd()
+    os.chdir(jam.root)
+    try:
+        return cli.main(list(argv))
+    finally:
+        os.chdir(before)
+
+
+def snapshot(jam) -> dict[str, bytes]:
+    return {p.relative_to(jam.root).as_posix(): p.read_bytes() for p in jam.root.rglob("*")
+            if p.is_file() and ".git/" not in p.as_posix()}
+
+
+def test_init_dry_run_prints_commands_and_changes_nothing(jam, capsys):
+    before = snapshot(jam)
+    assert in_jam(jam, "init", "--name", "Renamed", "--claude-review", "--dry-run") == 0
+    out = capsys.readouterr().out
+    assert snapshot(jam) == before
+    assert "repos/host/test-jam/branches/main/protection" in out and "INSPECTOR_ENABLED" in out
+    assert "environments/inspector" in out and "gh secret set CLAUDE_CODE_OAUTH_TOKEN" in out
+    assert "Nothing was changed" in out
+
+
+def test_init_writes_config_and_generated_files(jam, capsys):
+    assert in_jam(jam, "init", "--name", "Goblin Jam", "--noun", "goblin", "--owner", "host2", "--repo", "host2/goblins",
+                  "--skip-github", "--yes") == 0
+    cfg = load(jam.root)
+    assert (cfg.name, cfg.noun, cfg.owner, cfg.repo) == ("Goblin Jam", "goblin", "host2", "host2/goblins")
+    assert cfg.participants == {"pal": "pal"}
+    assert "# Goblin Jam" in (jam.root / "README.md").read_text(encoding="utf-8")
+    assert "open PRs per goblin" in (jam.root / "AGENTS.md").read_text(encoding="utf-8")
+    assert "* @host2" in (jam.root / "CODEOWNERS").read_text(encoding="utf-8")
+    assert 'config/name="Goblin Jam"' in (jam.root / "project.godot").read_text(encoding="utf-8")
+
+
+def test_invite_adds_participant(jam, capsys):
+    assert in_jam(jam, "invite", "@New-Friend", "--skip-github") == 0
+    cfg = load(jam.root)
+    assert cfg.participants["New-Friend"] == "new_friend"
+    assert "@New-Friend" in (jam.root / "BOARD.md").read_text(encoding="utf-8")
+    with pytest.raises(SystemExit):
+        in_jam(jam, "invite", "other", "--handle", "pal", "--skip-github")
+
+
+def test_points_can_be_switched_off(jam, capsys):
+    path = jam.root / "vibejam.toml"
+    path.write_text(path.read_text(encoding="utf-8").replace("enabled = true", "enabled = false"), encoding="utf-8")
+    assert in_jam(jam, "render") == 0
+    assert "earns the author points" not in (jam.root / "AGENTS.md").read_text(encoding="utf-8")
+    with pytest.raises(SystemExit, match="switched off"):
+        in_jam(jam, "board", "award", "--pr", "1", "--idea", "small", "x")
+
+
+def test_project_check(jam):
+    assert project_check.check(jam.root) == []
+    jam.write("core/extra.gd", 'const A := "res://core/missing.tscn"\n# "res://core/commented.tscn"\nconst D := "res://core/"\n')
+    (jam.root / "core" / "autoloads" / "jam_registry.gd").unlink()
+    fails = project_check.check(jam.root)
+    assert any("autoload JamRegistry" in f for f in fails)
+    assert any("core/extra.gd:1: res://core/missing.tscn does not exist" in f for f in fails)
+    assert len(fails) == 2
+
+
+def fake_release(version: str, corrupt: bool = False):
+    name = provision.asset_name(version)
+    exe = name.removesuffix(".zip") if not name.endswith("universal.zip") else "Godot.app/Contents/MacOS/Godot"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as bundle:
+        bundle.writestr(exe, b"binary")
+    data = buf.getvalue()
+    digest = hashlib.sha512(data + (b"x" if corrupt else b"")).hexdigest()
+    files = {provision.SUMS_FILE: f"{digest}  {name}\n".encode(), name: data}
+    return lambda url: files[url.rsplit("/", 1)[1]]
+
+
+def test_provision_installs_after_hash_check(tmp_path, monkeypatch):
+    monkeypatch.setenv(provision.ENV_HOME, str(tmp_path))
+    monkeypatch.delenv(provision.ENV_EXE, raising=False)
+    assert provision.find("9.9-stable") is None
+    exe = provision.install("9.9-stable", fetch=fake_release("9.9-stable"))
+    assert exe.is_file() and provision.find("9.9-stable") == exe
+    assert provision.install("9.9-stable", fetch=lambda url: pytest.fail("downloaded again")) == exe
+
+
+def test_provision_rejects_a_bad_hash(tmp_path, monkeypatch):
+    monkeypatch.setenv(provision.ENV_HOME, str(tmp_path))
+    monkeypatch.delenv(provision.ENV_EXE, raising=False)
+    with pytest.raises(SystemExit, match="SHA-512"):
+        provision.install("9.9-stable", fetch=fake_release("9.9-stable", corrupt=True))
+    assert provision.find("9.9-stable") is None
+
+
+def test_asset_names():
+    assert provision.asset_name("4.8-stable", "win32", "AMD64") == "Godot_v4.8-stable_win64.exe.zip"
+    assert provision.asset_name("4.8-stable", "linux", "x86_64") == "Godot_v4.8-stable_linux.x86_64.zip"
+    assert provision.asset_name("4.8-stable", "linux", "aarch64") == "Godot_v4.8-stable_linux.arm64.zip"
+    assert provision.asset_name("4.8-stable", "darwin", "arm64") == "Godot_v4.8-stable_macos.universal.zip"

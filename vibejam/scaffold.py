@@ -1,0 +1,113 @@
+"""Create a jam from the packaged template, and re-render its generated files from vibejam.toml."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from . import DEFAULT_INSTALL, board
+from .config import CONFIG_NAME, Config, load
+from .util import matches
+
+TEMPLATE = Path(__file__).parent / "template"
+PLACEHOLDER = re.compile(r"@@([A-Z_]+)@@")
+# Files that are generated from vibejam.toml and safe to write again. Game files are never rewritten.
+GENERATED = ["AGENTS.md", "CLAUDE.md", "CODEOWNERS", "requirements-jam.txt", "slices/README.md",
+             ".claude/skills/inspect-pr/SKILL.md", ".github/workflows/*.yml"]
+README = "README.md"
+
+
+def template_files() -> list[tuple[Path, str]]:
+    """(source file, path inside a jam). `dot-x` in the template becomes `.x` in the jam."""
+    out = []
+    for src in sorted(p for p in TEMPLATE.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        parts = [("." + part[4:]) if part.startswith("dot-") else part for part in src.relative_to(TEMPLATE).parts]
+        out.append((src, "/".join(parts)))
+    return out
+
+
+def points_rule(cfg: Config) -> str:
+    if not cfg.points_enabled:
+        return "A PASS is squash-merged by the owner."
+    tiers = f"{cfg.impact['small']}, {cfg.impact['medium']} or {cfg.impact['large']}"
+    bonus = (f", plus {cfg.clean_bonus} for a clean landing (no failed inspection by the owner)"
+             if cfg.clean_bonus else "")
+    return ("A PASS is squash-merged and earns the author points on [`BOARD.md`](BOARD.md) for each separate idea "
+            f"in it: {tiers} for impact on the game (small, medium, large, judged by the inspector){bonus}. "
+            "Splitting work up earns nothing extra.")
+
+
+def values(cfg: Config) -> dict[str, str]:
+    image = board.leaderboard_url(cfg)
+    return {
+        "JAM_NAME": cfg.name,
+        "OWNER": cfg.owner or "OWNER",
+        "REPO": cfg.repo,
+        "MAIN": cfg.main_branch,
+        "NOUN": cfg.noun,
+        "SLICES": cfg.slices_dir,
+        "TOOLING": cfg.tooling_install,
+        "ENGINE_VERSION": cfg.engine_version,
+        "ENGINE_MINOR": ".".join(cfg.engine_version.split("-")[0].split(".")[:2]),
+        "SMOKE_MARKER": cfg.smoke_marker,
+        "MAX_PRS": str(cfg.max_open_prs),
+        "DEPS_LABEL": cfg.deps_label,
+        "POINTS_RULE": points_rule(cfg),
+        "LEADERBOARD": f"[![{cfg.name} leaderboard]({image})](BOARD.md)\n\n" if image else "",
+    }
+
+
+def render_text(text: str, vals: dict[str, str]) -> str:
+    def swap(match: re.Match) -> str:
+        if match.group(1) not in vals:
+            raise KeyError(f"unknown template placeholder {match.group(0)}")
+        return vals[match.group(1)]
+    return PLACEHOLDER.sub(swap, text)
+
+
+def write_file(dest: Path, text: str) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    newline = "\r\n" if dest.suffix == ".bat" else "\n"
+    dest.write_text(text, encoding="utf-8", newline=newline)
+
+
+def jam_path(cfg: Config, rel: str) -> str:
+    """The template's `slices/` folder is written under the jam's own slices directory name."""
+    return cfg.slices_dir + rel[len("slices"):] if rel == "slices" or rel.startswith("slices/") else rel
+
+
+def render(cfg: Config, only: list[str] | None = None) -> list[str]:
+    """Write template files into the jam. `only` limits it to matching template paths."""
+    vals, written = values(cfg), []
+    for src, rel in template_files():
+        if rel == CONFIG_NAME or (only is not None and not matches(rel, only)):
+            continue
+        target = jam_path(cfg, rel)
+        write_file(cfg.root / target, render_text(src.read_text(encoding="utf-8"), vals))
+        written.append(target)
+    return written
+
+
+def create(dest: Path, name: str, owner: str = "", repo: str = "", noun: str = "jammer", main: str = "main",
+           slices: str = "slices", engine_version: str = "4.8-stable", tooling: str = DEFAULT_INSTALL) -> Config:
+    """Write a new jam into an empty (or missing) folder."""
+    if dest.exists() and any(p.name != ".git" for p in dest.iterdir()):
+        raise SystemExit(f"{dest} is not empty; choose a new folder.")
+    dest.mkdir(parents=True, exist_ok=True)
+    toml = render_text((TEMPLATE / CONFIG_NAME).read_text(encoding="utf-8"), {
+        "JAM_NAME": name.replace('"', "'"), "OWNER": owner, "REPO": repo, "MAIN": main, "NOUN": noun,
+        "SLICES": slices, "ENGINE_VERSION": engine_version, "TOOLING": tooling})
+    write_file(dest / CONFIG_NAME, toml)
+    cfg = load(dest)
+    render(cfg)
+    board.render(cfg, board.load(cfg))
+    return cfg
+
+
+def set_project_name(cfg: Config) -> None:
+    """Keep the engine project's display name in step with the jam name."""
+    project = cfg.root / "project.godot"
+    if project.is_file():
+        text = project.read_text(encoding="utf-8")
+        name = cfg.name.replace('"', "'")
+        write_file(project, re.sub(r'(?m)^config/name=".*"$', lambda _m: f'config/name="{name}"', text))

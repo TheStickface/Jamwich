@@ -1,0 +1,7 @@
+# Changelog
+
+## 0.1.0
+
+First version. The jam machinery was extracted from the BozyJam project and generalized: config-driven
+gates, points board and leaderboard, unattended inspector, `/inspect-pr` skill, a Godot adapter with its
+own engine provisioning and verification ladder, a generic slice contract, and the `vibejam` onboarding CLI.
