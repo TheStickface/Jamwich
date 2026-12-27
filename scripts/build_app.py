@@ -26,6 +26,7 @@ if __name__ == "__main__":
         str(ROOT / "scripts" / "app_entry.py"), "--name", "VibeJam", "--onefile", "--console", "--noconfirm",
         "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build"),
         "--paths", str(ROOT),
-        *data("template", "vibejam/template"), *data("ui.html", "vibejam"),
+        *data("template", "vibejam/template"), *data("starters", "vibejam/starters"),
+        *data("ui.html", "vibejam"),
         *data("adapters/godot/parse_gate.gd", "vibejam/adapters/godot"),
     ])

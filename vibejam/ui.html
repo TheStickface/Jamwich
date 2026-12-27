@@ -26,7 +26,7 @@ h2 { font-size:17px; margin:26px 0 4px; }
 .hint { font-size:14px; margin:4px 0 0; }
 .field { margin:0 0 18px; }
 .field > label { display:block; font-weight:600; margin-bottom:5px; }
-input[type=text], input[type=number], textarea { width:100%; font:inherit; color:inherit; background:var(--bg);
+input[type=text], input[type=number], textarea, select { width:100%; font:inherit; color:inherit; background:var(--bg);
   border:1px solid var(--line); border-radius:8px; padding:9px 11px; }
 textarea { resize:vertical; min-height:100px; }
 [aria-invalid=true] { border-color:var(--bad) !important; }
@@ -79,8 +79,11 @@ dd { margin:0; overflow-wrap:anywhere; }
     <div class="field"><label for="pitch">Describe the game</label>
       <textarea id="pitch" rows="7" placeholder="A top-down survival game in a haunted kitchen. Rounds last ten minutes. Silly tone, chunky shapes. Friends can add weapons, enemies and dishes."></textarea>
       <p class="hint">Genre, how a session plays, the tone and look, and what friends may add.</p></div>
-    <div class="switch"><input type="checkbox" id="build_game"><label for="build_game">Have Claude build a first playable version</label>
-      <p class="hint" id="buildHint">Claude Code writes a small base game from your description, and Godot tests it. This can take a while and uses your Claude plan. When off, the jam starts with an empty scene for you to build on.</p></div>
+    <div class="field"><label for="starter">Start from</label>
+      <select id="starter"><option value="arena">A working survivors arena</option><option value="blank">A blank project</option></select>
+      <p class="hint">The arena is a playable top-down survival game your friends add heroes, weapons and enemies to.</p></div>
+    <div class="switch"><input type="checkbox" id="build_game"><label for="build_game">Have Claude build the first version from your description</label>
+      <p class="hint" id="buildHint">Claude Code reshapes the arena, or writes a small base game in a blank project, and Godot tests it. This can take a while and uses your Claude plan. When off, the jam starts as it is.</p></div>
     <div class="field" style="margin-top:14px"><label for="folder">Folder on this computer</label><input type="text" id="folder" spellcheck="false"></div>
   </section>
 
@@ -156,7 +159,7 @@ const token = new URLSearchParams(location.search).get("token");
 const panes = [...document.querySelectorAll("[data-pane]")];
 const CHECKS = ["build_game","github","public","points","balance_strict","actions","claude_review","install_engine","install_tools"];
 const NUMBERS = ["small","medium","large","clean_landing","max_open_prs"];
-const TEXTS = ["name","pitch","folder","repo","noun","engine_version"];
+const TEXTS = ["name","pitch","folder","repo","noun","engine_version","starter"];
 const LINKS = {git:"git-scm.com", gh:"cli.github.com", python:"python.org/downloads", claude:"claude.com/claude-code"};
 const WHY = {git:"Keeps the jam's history. Required.", gh:"Creates the repository and invites friends.",
   python:"Runs the vibejam command that checks pull requests.", claude:"Optional. Builds a first version and reviews pull requests."};
@@ -213,7 +216,8 @@ function summary() {
   const a = answers(), rows = [["Jam", a.name || "(no name yet)"], ["Folder", a.folder],
     ["GitHub", a.github ? `Create ${a.repo.includes("/") ? a.repo : status.login + "/" + a.repo} (${a.public ? "public" : "private"})` : "No repository"]];
   if (a.github) rows.push(["Invite", a.friends.length ? a.friends.join(", ") : "Nobody yet"]);
-  rows.push(["First version", a.build_game ? "Built by Claude from your description" : "Empty scene"],
+  const start = a.starter === "arena" ? "The survivors arena" : "A blank project";
+  rows.push(["First version", a.build_game ? start + ", then built by Claude from your description" : start],
     ["Score", a.points ? `${a.small} / ${a.medium} / ${a.large} points, plus ${a.clean_landing} for no failed check` : "Off"],
     ["Checks", a.actions ? "On GitHub" + (a.claude_review ? ", with a Claude review" : "") : "On this computer"],
     ["Install", [a.install_engine && "Godot " + a.engine_version, a.install_tools && "vibejam command"].filter(Boolean).join(", ") || "Nothing"]);
@@ -257,7 +261,7 @@ async function loadStatus(first) {
   status = await call("/api/status");
   if (first) {
     CHECKS.forEach(k => $(k).checked = status.defaults[k]);
-    NUMBERS.concat(["noun", "engine_version"]).forEach(k => $(k).value = status.defaults[k]);
+    NUMBERS.concat(["noun", "engine_version", "starter"]).forEach(k => $(k).value = status.defaults[k]);
     $("github").checked = !!status.login;
     $("install_tools").checked = status.tools.python.ok;
   }

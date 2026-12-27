@@ -21,7 +21,7 @@ from typing import Any, Callable
 
 from . import board, ladder, scaffold
 from .adapters.base import get_adapter
-from .config import CONFIG_NAME, Config, ConfigError, load, set_value, toml_string
+from .config import CONFIG_NAME, STARTERS, Config, ConfigError, load, set_value, toml_string
 from .setup_repo import default_handle, gh_text, github_commands, invite_command, run_commands
 
 MAIN = "main"
@@ -47,6 +47,7 @@ class Options:
     name: str = ""
     folder: str = ""
     pitch: str = ""
+    starter: str = "arena"
     noun: str = "jammer"
     engine_version: str = "4.8-stable"
     install_engine: bool = True
@@ -108,6 +109,8 @@ def problems(opts: Options, login: str) -> dict[str, str]:
         out["noun"] = "Use letters only, up to 30."
     if not re.fullmatch(r"\d+\.\d+(\.\d+)?-[a-z0-9]+", opts.engine_version):
         out["engine_version"] = "Use a Godot release name such as 4.8-stable."
+    if opts.starter not in STARTERS:
+        out["starter"] = f"Choose one of: {', '.join(STARTERS)}."
     if "@@" in opts.pitch:
         out["pitch"] = "The description cannot contain @@."
     if opts.build_game and not opts.pitch:
@@ -278,6 +281,36 @@ game that friends can extend with slices:
 You cannot run commands. The project's checks run in Godot when you finish, and you will be shown any failure.
 """
 
+ARENA_BUILD_PROMPT = """You are reshaping a game jam's shared game, in this Godot project. It already has a working top-down
+survivors arena: core/ holds the game, core/content/ its heroes, weapons, enemies, bosses, relics and waves,
+and {slices}/starter/ the example slices.
+
+The host describes the game they want like this:
+
+<game>
+{pitch}
+</game>
+
+Read README.md, AGENTS.md, vibejam.toml, core/, {slices}/ and tests/ first. Then change the existing game until
+it matches the description, keeping it small, complete and playable, so friends can extend it with slices:
+
+- Reshape what works instead of building from nothing. core/main.tscn stays the main scene.
+- Slices add content through JamRegistry and hear events sent with JamRegistry.emit_event. Keep that working.
+- tests/arena_test.gd checks the arena's basics (damage, the level-up draft, waves) and must keep passing.
+- Every numeric field of a kind needs a cap in vibejam.toml, as [balance.kinds.<kind>] entries with min and max.
+  Change nothing else in vibejam.toml.
+- Keep example slices under {slices}/starter/ for each kind, up to date with your changes. Leave
+  {slices}/starter/hello as it is.
+- core/ must never reference {slices}/. Use statically typed GDScript, at most 400 lines per file.
+- Draw new things in code, with built-in nodes or with the art already in assets/; no downloaded assets, addons
+  or packages.
+- Leave the existing files in tests/ alone. The main scene must also run headless without errors.
+- In README.md, rewrite the section "The game right now" to describe what the game is now, the controls, and the
+  kinds and fields slices can register. Keep the host's intent.
+
+You cannot run commands. The project's checks run in Godot when you finish, and you will be shown any failure.
+"""
+
 REPAIR_PROMPT = """The checks failed. Fix the cause in the project files, under the same rules as before.
 
 {output}
@@ -380,7 +413,7 @@ class Creation:
         o, path = self.opts, self.root / CONFIG_NAME
         if not path.exists():
             scaffold.create(self.root, name=o.name, owner=self.login, repo=self.repo, noun=o.noun, main=MAIN,
-                            engine_version=o.engine_version, actions=o.actions)
+                            engine_version=o.engine_version, actions=o.actions, starter=o.starter)
         text = path.read_text(encoding="utf-8")
         flag = {True: "true", False: "false"}
         for section, key, value in (
@@ -425,7 +458,8 @@ class Creation:
         self.commit(f"Create {self.opts.name}")
 
     def build_game(self) -> None:
-        before, prompt = asdict(self.cfg), BUILD_PROMPT.format(pitch=self.opts.pitch, slices=self.cfg.slices_dir)
+        template = ARENA_BUILD_PROMPT if self.cfg.starter == "arena" else BUILD_PROMPT
+        before, prompt = asdict(self.cfg), template.format(pitch=self.opts.pitch, slices=self.cfg.slices_dir)
         failure = ""
         for attempt in range(REPAIRS + 1):
             try:

@@ -1,4 +1,9 @@
-"""Create a jam from the packaged template, and re-render its generated files from vibejam.toml."""
+"""Create a jam from the packaged template, and re-render its generated files from vibejam.toml.
+
+A starter is a folder in starters/ laid over the template: its files are added to the jam or replace the
+template's. Two of its files are not copied: _config.toml is appended to vibejam.toml, and _readme.md is the
+text of the README's "The game right now" section.
+"""
 
 from __future__ import annotations
 
@@ -6,10 +11,15 @@ import re
 from pathlib import Path
 
 from . import DEFAULT_INSTALL, board
-from .config import CONFIG_NAME, Config, load
+from .config import CONFIG_NAME, STARTERS, Config, load, set_value, toml_string
 from .util import matches
 
 TEMPLATE = Path(__file__).parent / "template"
+STARTER_ROOT = Path(__file__).parent / "starters"
+EXTRA_CONFIG, GAME_TEXT = "_config.toml", "_readme.md"
+NO_GAME = "There is no game yet: the main scene lists what the slices registered."
+# Copied byte for byte; every other file is UTF-8 text with @@NAME@@ placeholders.
+BINARY_SUFFIXES = (".png", ".ogg", ".wav")
 PLACEHOLDER = re.compile(r"@@([A-Z_]+)@@")
 # Files that are generated from vibejam.toml and safe to write again. Game files are never rewritten.
 GENERATED = ["AGENTS.md", "CLAUDE.md", "CODEOWNERS", "requirements-jam.txt", "slices/README.md",
@@ -19,13 +29,24 @@ OWNER_NOTE = re.compile(r"(?m)^\*Owner: describe the game here .*\*$")
 WORKFLOWS = ".github/workflows/*.yml"
 
 
-def template_files() -> list[tuple[Path, str]]:
-    """(source file, path inside a jam). `dot-x` in the template becomes `.x` in the jam."""
-    out = []
-    for src in sorted(p for p in TEMPLATE.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
-        parts = [("." + part[4:]) if part.startswith("dot-") else part for part in src.relative_to(TEMPLATE).parts]
-        out.append((src, "/".join(parts)))
-    return out
+def template_files(starter: str = "blank") -> list[tuple[Path, str]]:
+    """(source file, path inside a jam). `dot-x` in the template becomes `.x` in the jam.
+
+    A starter's file replaces the template's file at the same path.
+    """
+    out: dict[str, Path] = {}
+    for root in (TEMPLATE, *([] if starter == "blank" else [STARTER_ROOT / starter])):
+        for src in sorted(p for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+            parts = [("." + part[4:]) if part.startswith("dot-") else part for part in src.relative_to(root).parts]
+            if parts[-1] not in (EXTRA_CONFIG, GAME_TEXT):
+                out["/".join(parts)] = src
+    return [(src, rel) for rel, src in sorted(out.items())]
+
+
+def starter_text(starter: str, name: str) -> str:
+    """One of a starter's special files, or "" when it has none."""
+    path = STARTER_ROOT / starter / name
+    return path.read_text(encoding="utf-8") if starter != "blank" and path.is_file() else ""
 
 
 def points_rule(cfg: Config) -> str:
@@ -41,7 +62,7 @@ def points_rule(cfg: Config) -> str:
 
 def values(cfg: Config) -> dict[str, str]:
     image = board.leaderboard_url(cfg)
-    return {
+    vals = {
         "JAM_NAME": cfg.name,
         "OWNER": cfg.owner or "OWNER",
         "REPO": cfg.repo,
@@ -58,6 +79,9 @@ def values(cfg: Config) -> dict[str, str]:
         "SCORING": "\n".join(board.scoring_guide(cfg)),
         "LEADERBOARD": f"[![{cfg.name} leaderboard]({image})](BOARD.md)\n\n" if image else "",
     }
+    game = starter_text(cfg.starter, GAME_TEXT).strip()
+    vals["GAME"] = render_text(game, vals) if game else NO_GAME
+    return vals
 
 
 def render_text(text: str, vals: dict[str, str]) -> str:
@@ -85,22 +109,28 @@ def render(cfg: Config, only: list[str] | None = None) -> list[str]:
     The GitHub Actions workflows are written only when [automation] actions is on, and removed when it is off.
     """
     vals, written = values(cfg), []
-    for src, rel in template_files():
+    for src, rel in template_files(cfg.starter):
         if rel == CONFIG_NAME or (only is not None and not matches(rel, only)):
             continue
         target = jam_path(cfg, rel)
         if matches(rel, [WORKFLOWS]) and not cfg.actions:
             (cfg.root / target).unlink(missing_ok=True)
             continue
-        write_file(cfg.root / target, render_text(src.read_text(encoding="utf-8"), vals))
+        if src.suffix in BINARY_SUFFIXES:
+            (cfg.root / target).parent.mkdir(parents=True, exist_ok=True)
+            (cfg.root / target).write_bytes(src.read_bytes())
+        else:
+            write_file(cfg.root / target, render_text(src.read_text(encoding="utf-8"), vals))
         written.append(target)
     return written
 
 
 def create(dest: Path, name: str, owner: str = "", repo: str = "", noun: str = "jammer", main: str = "main",
            slices: str = "slices", engine_version: str = "4.8-stable", tooling: str = DEFAULT_INSTALL,
-           actions: bool = False) -> Config:
+           actions: bool = False, starter: str = "blank") -> Config:
     """Write a new jam into an empty (or missing) folder."""
+    if starter not in STARTERS:
+        raise SystemExit(f"Unknown starter '{starter}'; use one of: {', '.join(STARTERS)}")
     if dest.exists() and any(p.name != ".git" for p in dest.iterdir()):
         raise SystemExit(f"{dest} is not empty; choose a new folder.")
     dest.mkdir(parents=True, exist_ok=True)
@@ -108,6 +138,8 @@ def create(dest: Path, name: str, owner: str = "", repo: str = "", noun: str = "
         "JAM_NAME": name.replace('"', "'"), "OWNER": owner, "REPO": repo, "MAIN": main, "NOUN": noun,
         "SLICES": slices, "ENGINE_VERSION": engine_version, "TOOLING": tooling,
         "ACTIONS": "true" if actions else "false"})
+    if starter != "blank":
+        toml = set_value(toml, "jam", "starter", toml_string(starter)) + starter_text(starter, EXTRA_CONFIG)
     write_file(dest / CONFIG_NAME, toml)
     cfg = load(dest)
     render(cfg)

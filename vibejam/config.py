@@ -10,6 +10,7 @@ from typing import Any
 
 CONFIG_NAME = "vibejam.toml"
 TIERS = ("small", "medium", "large")
+STARTERS = ("blank", "arena")  # "blank" is the template alone; the others are laid over it from starters/<name>/
 
 
 class ConfigError(Exception):
@@ -69,6 +70,7 @@ class Config:
     balance_strict: bool
     balance_kinds: dict[str, dict[str, dict[str, float]]]
     ratios: list[Ratio] = field(default_factory=list)
+    starter: str = "blank"
 
     def is_owner(self, login: str) -> bool:
         return login.lower() == self.owner.lower()
@@ -126,6 +128,9 @@ def parse(data: dict[str, Any], root: Path) -> Config:
     mode = _table(data, "contrib").get("mode", "branches")
     if mode != "branches":
         raise ConfigError(f'[contrib] mode = "{mode}" is not supported yet; only "branches" is.')
+    starter = str(jam.get("starter", "blank"))
+    if starter not in STARTERS:
+        raise ConfigError(f'[jam] starter = "{starter}" is unknown; use one of: {", ".join(STARTERS)}')
     participants = _table(data, "participants")
     if not all(isinstance(v, str) and re.fullmatch(r"[a-z0-9_]+", v) for v in participants.values()):
         raise ConfigError("[participants] maps a GitHub login to a handle of lowercase letters, digits and _")
@@ -186,6 +191,7 @@ def parse(data: dict[str, Any], root: Path) -> Config:
         balance_strict=bool(balance.get("strict", True)),
         balance_kinds=kinds,
         ratios=ratios,
+        starter=starter,
     )
 
 

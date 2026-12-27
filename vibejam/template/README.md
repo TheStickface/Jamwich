@@ -18,7 +18,7 @@ On Windows you can also double-click [`launcher.bat`](launcher.bat) (run `.\laun
 
 *Owner: describe the game here before inviting anyone. Genre, how a session plays, tone, look, and what kinds of content slices may add. Agents read this section to stay on-topic, and the inspector judges PRs against it.*
 
-There is no game yet: the main scene lists what the slices registered.
+@@GAME@@
 
 **Keeping this section current:** if your PR changes something described above, update the affected lines in the same PR. Describe only what the PR ships, not plans.
 

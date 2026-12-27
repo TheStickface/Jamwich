@@ -1,0 +1,51 @@
+
+# The arena's content kinds. "enemy" and "boss" are separate so bosses can be bigger.
+[balance.kinds.hero]
+max_hp = { min = 40, max = 150 }
+speed = { min = 120, max = 340 }
+pickup_radius = { min = 24, max = 160 }
+
+[balance.kinds.weapon]
+damage = { min = 1, max = 60 }
+cooldown = { min = 0.2, max = 10 }
+projectile_speed = { min = 0, max = 1200 }
+projectile_count = { min = 1, max = 8 }
+spread_deg = { min = 0, max = 360 }
+pierce = { min = 1, max = 99 }
+range_px = { min = 40, max = 900 }
+
+[balance.kinds.enemy]
+max_hp = { min = 8, max = 400 }
+speed = { min = 20, max = 260 }
+contact_damage = { min = 3, max = 30 }
+xp_value = { min = 1, max = 40 }
+radius = { min = 8, max = 40 }
+
+[balance.kinds.boss]
+max_hp = { min = 300, max = 3000 }
+speed = { min = 20, max = 200 }
+contact_damage = { min = 10, max = 50 }
+xp_value = { min = 1, max = 250 }
+radius = { min = 24, max = 80 }
+
+[balance.kinds.relic]
+"stat_modifiers.damage_mult" = { min = -0.5, max = 0.35 }
+"stat_modifiers.speed_mult" = { min = -0.5, max = 0.2 }
+"stat_modifiers.cooldown_mult" = { min = -0.2, max = 0.5 }
+"stat_modifiers.max_hp" = { min = -50, max = 40 }
+"stat_modifiers.heal" = { min = 0, max = 50 }
+"stat_modifiers.pickup_radius" = { min = -50, max = 100 }
+
+[[balance.ratios]]
+kind = "weapon"
+label = "sheet DPS"
+num = ["damage", "projectile_count"]
+den = ["cooldown"]
+max = 120
+
+[[balance.ratios]]
+kind = "enemy"
+label = "XP per HP"
+num = ["xp_value"]
+den = ["max_hp"]
+max = 0.8

@@ -1,12 +1,15 @@
 extends Node
 ## Autoload. Finds every @@SLICES@@/<handle>/<idea>/slice.gd and lets it register content.
 ## Discovery is by folder, so core/ never names a slice and slices never need a core/ edit.
+## The game's own content, core/content/base_content.gd, is loaded first when the game has one.
 ##
 ## Content is grouped by kind (for example "weapon"). Each definition is a Dictionary of fields.
 ## The registry stamps `author` (the handle folder) and `slice_id` on it; a slice cannot set them.
 
 const SLICES_DIR := "@@SLICES@@"
 const SLICE_ENTRY_FILE := "slice.gd"
+const BASE_CONTENT := "core/content/base_content.gd"
+const BASE_AUTHOR := "core"
 
 var _kinds: Dictionary = {}          # kind -> { id -> Dictionary }
 var _slices: Array[JamSlice] = []
@@ -31,6 +34,9 @@ func reload_all() -> void:
 	_slices.clear()
 	_slice_ids.clear()
 	_errors.clear()
+	var base_path := "res://" + BASE_CONTENT
+	if ResourceLoader.exists(base_path):
+		_load_slice(base_path, BASE_AUTHOR, BASE_AUTHOR + "/base_content", false)
 	_discover_slices()
 	_loaded = true
 
@@ -77,10 +83,11 @@ func get_slice_ids() -> Array[String]:
 	return _slice_ids.duplicate()
 
 
-## Tell every slice that something happened, for example emit_event("wave_start", {"index": 3}).
+## Tell every slice that something happened, for example emit_event("wave_start", {"wave": 3}).
+## Each listener gets its own copy of the payload, so one slice cannot change what the next one sees.
 func emit_event(event: String, payload: Dictionary = {}) -> void:
 	for slice: JamSlice in _slices:
-		slice.on_event(event, payload)
+		slice.on_event(event, payload.duplicate(true))
 
 
 ## Problems found while loading slices. The ladder fails while this is not empty.
@@ -118,7 +125,8 @@ func _discover_slices() -> void:
 				_load_slice(script_path, handle, handle + "/" + idea)
 
 
-func _load_slice(script_path: String, handle: String, slice_id: String) -> void:
+## `listed` slices are the ones get_slice_ids() reports; the base content is not one of them.
+func _load_slice(script_path: String, handle: String, slice_id: String, listed: bool = true) -> void:
 	var script: GDScript = load(script_path) as GDScript
 	if script == null or not script.can_instantiate():
 		_fail("could not load " + script_path)
@@ -134,4 +142,5 @@ func _load_slice(script_path: String, handle: String, slice_id: String) -> void:
 	_current_author = ""
 	_current_slice_id = ""
 	_slices.append(slice)
-	_slice_ids.append(slice_id)
+	if listed:
+		_slice_ids.append(slice_id)

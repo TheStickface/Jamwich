@@ -19,9 +19,10 @@ def git(root: Path, *args: str) -> str:
 class Jam:
     """A scaffolded jam in a git repo, with `host` as owner and `pal` as a participant."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, scaffold_it: bool = True) -> None:
         self.root = root
-        scaffold.create(root, name="Test Jam", owner="host", repo="host/test-jam")
+        if scaffold_it:
+            scaffold.create(root, name="Test Jam", owner="host", repo="host/test-jam")
         path = root / CONFIG_NAME
         path.write_text(set_value(path.read_text(encoding="utf-8"), "participants", "pal", '"pal"'), encoding="utf-8")
         git(root, "init", "-q", "-b", "main")

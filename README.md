@@ -18,10 +18,10 @@ Godot 4 is the first supported engine. The jam machinery is engine-neutral; engi
 Start `VibeJam` (one file, no Python needed to open it), or run `vibejam ui` if you have the command installed. It opens a guided page in your browser that:
 
 1. checks for Git, the GitHub CLI, Python and Claude Code, installs what is missing where it can (winget on Windows, Homebrew on macOS), and logs you in to GitHub;
-2. takes the jam's name, a description of the game, your friends' GitHub logins, and the settings for points, limits and checks;
+2. takes the jam's name, a description of the game, the starter it begins with, your friends' GitHub logins, and the settings for points, limits and checks;
 3. creates the jam: files, Godot, first commit, GitHub repo, pull request rules and invitations.
 
-You can have Claude Code build a first playable version from your description. It can only read and edit files in the jam folder, its changes to the jam's rules are undone, and the result is committed only if it passes the ladder in Godot. If a step fails, fix the cause and retry from that step.
+You can have Claude Code build the first version from your description: it reshapes the arena starter, or writes a small base game in a blank project. It can only read and edit files in the jam folder, its changes to the jam's rules are undone, and the result is committed only if it passes the ladder in Godot. If a step fails, fix the cause and retry from that step.
 
 The page is served to this computer only and stops when you close the app's window.
 
@@ -55,7 +55,7 @@ vibejam invite <friend's GitHub login>
 | Command | What it does |
 | --- | --- |
 | `vibejam ui` | Create a jam step by step in the browser |
-| `vibejam new <folder>` | Create a jam from the template |
+| `vibejam new <folder> [--starter arena\|blank]` | Create a jam from the template |
 | `vibejam init` | Write `vibejam.toml`, regenerate the docs and workflows, and set up the GitHub repo |
 | `vibejam invite <login>` | Add a participant to the roster and invite them to the repo |
 | `vibejam doctor` | Report what is still missing from the setup |
@@ -69,6 +69,15 @@ vibejam invite <friend's GitHub login>
 | `vibejam board award/render/audit` | Award points for a merged PR and rebuild `BOARD.md` |
 | `vibejam leaderboard --publish` | Draw the leaderboard image and push it to the `leaderboard` branch |
 | `vibejam render` | Rewrite the generated files after editing `vibejam.toml` |
+
+## Starters
+
+A new jam starts as one of these (`vibejam new --starter`, or "Start from" in the app):
+
+- **`arena`** (default): a working top-down survivors game with heroes, weapons, relics, enemies, bosses and ten waves. Slices add to it, including custom weapons, and listen to its events. Art and sound are from the CC0 Ninja Adventure pack (about 3 MB).
+- **`blank`**: no game. The main scene lists what the slices registered, for you to build on.
+
+The choice is recorded as `[jam] starter` in `vibejam.toml`, so regenerated docs match it.
 
 ## How a jam repo is laid out
 
@@ -118,7 +127,7 @@ By default everything runs locally and costs nothing:
 - The live leaderboard image is served from a branch of the jam repo, so it shows in the README only for public repos.
 - Branch protection on a private repo needs a paid GitHub plan. Without it, GitHub does not stop anyone with write access from pushing to main.
 - A jam repo installs this tooling from this repository, so participants need read access to it while it is private.
-- The template ships no game: the main scene lists what the slices registered. The owner builds or describes the game first.
+- The only game starter is the 2D arena. For any other kind of game, start blank and build or describe it first.
 
 ## Development
 

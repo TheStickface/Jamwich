@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from . import board, scaffold
 from .adapters.base import get_adapter
-from .config import CONFIG_NAME, Config, ConfigError, load, set_value, toml_string
+from .config import CONFIG_NAME, STARTERS, Config, ConfigError, load, set_value, toml_string
 
 
 @dataclass
@@ -251,7 +251,7 @@ def cmd_new(args: argparse.Namespace) -> int:
     from pathlib import Path
     dest = Path(args.folder).resolve()
     cfg = scaffold.create(dest, name=args.name or dest.name, owner=args.owner, repo=args.repo, noun=args.noun,
-                          actions=args.actions)
+                          actions=args.actions, starter=args.starter)
     print(f"Created {cfg.name} in {dest}")
     print("Next: cd there, `git init`, create the GitHub repo, then run `vibejam init`.")
     return 0
@@ -265,6 +265,8 @@ def add_parsers(sub: argparse._SubParsersAction) -> None:
     new.add_argument("--repo", default="")
     new.add_argument("--noun", default="jammer")
     new.add_argument("--actions", action="store_true", help="include the GitHub Actions workflows")
+    new.add_argument("--starter", choices=STARTERS, default="arena",
+                     help="the game the jam starts with: a working survivors arena (default), or a blank project")
     new.set_defaults(fn=cmd_new, no_config=True)
 
     init = sub.add_parser("init", help="configure this jam and set up its GitHub repo")

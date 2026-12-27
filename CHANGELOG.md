@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Starters: a new jam now begins as a working top-down survivors arena that slices extend with heroes, weapons
+(including custom ones), relics, enemies and bosses, and whose events they can listen to. `vibejam new
+--starter blank` gives the old empty project. The registry can load a game's own content before the slices.
+
 `vibejam ui`: a guided page that creates a whole jam, from the settings to the GitHub repo and invitations,
 with an optional first build by Claude Code. `scripts/build_app.py` packages it as one runnable file.
 
