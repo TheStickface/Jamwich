@@ -28,16 +28,17 @@ def home() -> Path:
     return Path(os.environ.get(ENV_HOME) or Path.home() / ".vibejam")
 
 
-def asset_name(version: str, system: str | None = None, machine: str | None = None) -> str:
+def asset_names(version: str, system: str | None = None, machine: str | None = None) -> list[str]:
+    """Release file names to look for, most specific first. Which one exists depends on the Godot version."""
     system = system or sys.platform
     machine = (machine or platform.machine()).lower()
+    arch = "arm64" if machine in ("aarch64", "arm64") else "x86_64"
     if system.startswith("win"):
-        return f"Godot_v{version}_win64.exe.zip"
+        return [f"Godot_v{version}_win64.exe.zip"]
     if system == "darwin":
-        return f"Godot_v{version}_macos.universal.zip"
+        return [f"Godot_v{version}_macos.{arch}.zip", f"Godot_v{version}_macos.universal.zip"]
     if system.startswith("linux"):
-        arch = "arm64" if machine in ("aarch64", "arm64") else "x86_64"
-        return f"Godot_v{version}_linux.{arch}.zip"
+        return [f"Godot_v{version}_linux.{arch}.zip"]
     raise SystemExit(f"No official Godot build is known for this system ({system}). Set {ENV_EXE} to a Godot binary.")
 
 
@@ -68,22 +69,26 @@ def http_fetch(url: str) -> bytes:
         return rsp.read()
 
 
-def expected_hash(sums: str, name: str) -> str:
+def pick_asset(sums: str, names: list[str]) -> tuple[str, str]:
+    """(file name, expected SHA-512) for the first candidate the release lists."""
+    listed = {}
     for line in sums.splitlines():
         parts = line.split()
-        if len(parts) == 2 and parts[1].lstrip("*") == name:
-            return parts[0].lower()
-    raise SystemExit(f"{name} is not listed in {SUMS_FILE}; refusing to install it.")
+        if len(parts) == 2:
+            listed[parts[1].lstrip("*")] = parts[0].lower()
+    for name in names:
+        if name in listed:
+            return name, listed[name]
+    raise SystemExit(f"None of {', '.join(names)} is listed in {SUMS_FILE}; refusing to install.")
 
 
 def install(version: str, fetch: Fetch = http_fetch) -> Path:
     existing = find(version)
     if existing:
         return existing
-    name = asset_name(version)
     base = f"{RELEASES}/{version}"
+    name, want = pick_asset(fetch(f"{base}/{SUMS_FILE}").decode("utf-8", "replace"), asset_names(version))
     print(f"Downloading Godot {version} ({name})...")
-    want = expected_hash(fetch(f"{base}/{SUMS_FILE}").decode("utf-8", "replace"), name)
     data = fetch(f"{base}/{name}")
     got = hashlib.sha512(data).hexdigest()
     if got != want:

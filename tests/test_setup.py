@@ -96,8 +96,8 @@ def test_project_check(jam):
 
 
 def fake_release(version: str, corrupt: bool = False):
-    name = provision.asset_name(version)
-    exe = name.removesuffix(".zip") if not name.endswith("universal.zip") else "Godot.app/Contents/MacOS/Godot"
+    name = provision.asset_names(version)[-1]
+    exe = "Godot.app/Contents/MacOS/Godot" if "macos" in name else name.removesuffix(".zip")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as bundle:
         bundle.writestr(exe, b"binary")
@@ -125,7 +125,16 @@ def test_provision_rejects_a_bad_hash(tmp_path, monkeypatch):
 
 
 def test_asset_names():
-    assert provision.asset_name("4.8-stable", "win32", "AMD64") == "Godot_v4.8-stable_win64.exe.zip"
-    assert provision.asset_name("4.8-stable", "linux", "x86_64") == "Godot_v4.8-stable_linux.x86_64.zip"
-    assert provision.asset_name("4.8-stable", "linux", "aarch64") == "Godot_v4.8-stable_linux.arm64.zip"
-    assert provision.asset_name("4.8-stable", "darwin", "arm64") == "Godot_v4.8-stable_macos.universal.zip"
+    assert provision.asset_names("4.8-stable", "win32", "AMD64") == ["Godot_v4.8-stable_win64.exe.zip"]
+    assert provision.asset_names("4.8-stable", "linux", "x86_64") == ["Godot_v4.8-stable_linux.x86_64.zip"]
+    assert provision.asset_names("4.8-stable", "linux", "aarch64") == ["Godot_v4.8-stable_linux.arm64.zip"]
+    assert provision.asset_names("4.8-stable", "darwin", "arm64") == [
+        "Godot_v4.8-stable_macos.arm64.zip", "Godot_v4.8-stable_macos.universal.zip"]
+
+
+def test_pick_asset_takes_the_first_name_the_release_lists():
+    sums = "aa  Godot_v4.3-stable_macos.universal.zip\nbb  Godot_v4.3-stable_linux.x86_64.zip\n"
+    names = provision.asset_names("4.3-stable", "darwin", "arm64")
+    assert provision.pick_asset(sums, names) == ("Godot_v4.3-stable_macos.universal.zip", "aa")
+    with pytest.raises(SystemExit, match="refusing to install"):
+        provision.pick_asset(sums, ["Godot_v4.3-stable_win64.exe.zip"])
