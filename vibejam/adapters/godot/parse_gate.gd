@@ -29,7 +29,8 @@ func _run() -> void:
 
 func _collect(dir_path: String, out: Array[String]) -> void:
 	var dir := DirAccess.open(dir_path)
-	if dir == null:
+	# A folder with a .gdignore file is not part of the project, as in the editor.
+	if dir == null or dir.file_exists(".gdignore"):
 		return
 	for sub: String in dir.get_directories():
 		if not SKIP_DIRS.has(sub):

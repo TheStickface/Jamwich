@@ -54,3 +54,10 @@ def test_duplicate_id_fails(engine, capsys):
 def test_failing_extra_test_fails(engine, capsys):
     engine.write("tests/pal_test.gd", "extends SceneTree\n\n\nfunc _initialize() -> void:\n\tquit(3)\n")
     assert "LADDER FAIL: test pal_test.gd" in run(engine, capsys)
+
+
+def test_gdignore_folders_are_not_part_of_the_project(engine, capsys):
+    engine.write("vendor/.gdignore", "")
+    engine.write("vendor/jam_slice.gd", "class_name JamSlice\nextends RefCounted\n")
+    engine.write("vendor/broken.gd", 'const A := preload("res://nope.gd")\n')
+    assert "LADDER OK" in run(engine, capsys)

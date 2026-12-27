@@ -78,7 +78,11 @@ def run_commands(cmds: list[Command], dry_run: bool) -> int:
         proc = subprocess.run(cmd.argv, input=cmd.stdin, capture_output=True, text=True, encoding="utf-8")
         if proc.returncode != 0:
             failed += 1
-            print(f"    FAILED: {(proc.stderr or proc.stdout).strip()[:400]}")
+            error = (proc.stderr or proc.stdout).strip()
+            print(f"    FAILED: {error[:400]}")
+            if "Upgrade to GitHub" in error:
+                print("    GitHub offers this only on public repositories or paid plans. Without it the jam still\n"
+                      "    runs, but GitHub will not stop anyone with write access from pushing to the main branch.")
     return failed
 
 
@@ -134,8 +138,8 @@ def cmd_init(cfg: Config, args: argparse.Namespace) -> int:
         print(f"\nGitHub setup for {repo}:")
         failed = run_commands(github_commands(cfg), args.dry_run)
         if failed:
-            print(f"\n{failed} step(s) failed. The branch must exist on GitHub first: push, then run "
-                  "`vibejam init` again. `vibejam doctor` shows what is still missing.")
+            print(f"\n{failed} step(s) failed. If the branch is not on GitHub yet, push it and run `vibejam init` "
+                  "again. `vibejam doctor` shows what is still missing.")
     if review:
         print("\nThe Claude review needs your token, which only you can add. Run `claude setup-token`, then:\n"
               f"    gh secret set CLAUDE_CODE_OAUTH_TOKEN --env inspector --repo {repo or 'OWNER/REPO'}")
@@ -210,7 +214,7 @@ def cmd_doctor(cfg: Config, _args: argparse.Namespace) -> int:
         contexts = gh_text("api", f"repos/{cfg.repo}/branches/{cfg.main_branch}/protection",
                            "--jq", ".required_status_checks.contexts | join(\",\")")
         add(f"{cfg.main_branch} is protected and requires the gates check", "gates" in contexts.split(","),
-            "push the branch, then run: vibejam init")
+            "push the branch, then run: vibejam init (needs a public repo or a paid GitHub plan)")
         add("the unattended inspector is switched on",
             gh_text("variable", "get", "INSPECTOR_ENABLED", "--repo", cfg.repo) == "true", "run: vibejam init")
         if cfg.claude_review:

@@ -45,7 +45,7 @@ def check(root: Path) -> list[str]:
         if value.lstrip("*").startswith("res://") and not exists(value):
             fails.append(f"project.godot: autoload {name} points to {value.lstrip('*')}, which does not exist")
 
-    for rel in project_files(root, []):
+    for rel in project_files(root, [], ignore_marker=".gdignore"):
         if not rel.endswith(SCANNED):
             continue
         try:

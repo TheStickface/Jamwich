@@ -16,9 +16,13 @@ ALWAYS_SKIP = {".git", ".godot", "__pycache__", "node_modules", ".venv"}
 PATH_LITERAL = re.compile(r"""["'](?:res://)?([\w\-./]+)["']""")
 
 
-def project_files(root: Path, exclude: list[str]) -> list[str]:
+def project_files(root: Path, exclude: list[str], ignore_marker: str = "") -> list[str]:
+    """Project files as posix paths. Folders holding a file named `ignore_marker` are left out."""
     out: list[str] = []
     for folder, dirs, files in os.walk(root):
+        if ignore_marker and ignore_marker in files:
+            dirs[:] = []
+            continue
         dirs[:] = [d for d in dirs if d not in ALWAYS_SKIP]
         for name in files:
             rel = (Path(folder) / name).relative_to(root).as_posix()
