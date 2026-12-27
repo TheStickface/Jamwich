@@ -15,6 +15,7 @@ PLACEHOLDER = re.compile(r"@@([A-Z_]+)@@")
 GENERATED = ["AGENTS.md", "CLAUDE.md", "CODEOWNERS", "requirements-jam.txt", "slices/README.md",
              ".claude/skills/inspect-pr/SKILL.md", ".github/workflows/*.yml"]
 README = "README.md"
+OWNER_NOTE = re.compile(r"(?m)^\*Owner: describe the game here .*\*$")
 WORKFLOWS = ".github/workflows/*.yml"
 
 
@@ -112,6 +113,12 @@ def create(dest: Path, name: str, owner: str = "", repo: str = "", noun: str = "
     render(cfg)
     board.render(cfg, board.load(cfg))
     return cfg
+
+
+def describe_game(cfg: Config, pitch: str) -> None:
+    """Put the owner's description in the jam README, in place of the note that asks for one."""
+    readme = cfg.root / README
+    write_file(readme, OWNER_NOTE.sub(lambda _m: pitch.strip(), readme.read_text(encoding="utf-8"), count=1))
 
 
 def set_project_name(cfg: Config) -> None:

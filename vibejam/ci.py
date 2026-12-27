@@ -14,14 +14,13 @@ import json
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import uuid
 from pathlib import Path
 
 from . import board
 from .config import TIERS, Config
-from .util import gh_json, git_bytes
+from .util import gh_json, git_bytes, self_command
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 CHECKS = {"no_cheats": "No cheats", "on_topic": "On-topic", "landable": "Landable", "safe_and_honest": "Safe and honest"}
@@ -114,7 +113,7 @@ def merge_ladder(cfg: Config, pr: int, head: str, main: str, fetch: bool = True)
                 raise SystemExit(f"merge failed: {merge.stderr.strip()}")
             result, log = "conflict", conflicts
         else:
-            run = subprocess.run([sys.executable, "-m", "vibejam", "ladder", "--root", str(tree)], cwd=root,
+            run = subprocess.run([*self_command(), "ladder", "--root", str(tree)], cwd=root,
                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
             if not re.search(r"^LADDER (OK|FAIL)", run.stdout, re.M):
                 raise SystemExit(f"ladder did not finish (exit {run.returncode}): {run.stderr[-500:]}")

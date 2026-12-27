@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+`vibejam ui`: a guided page that creates a whole jam, from the settings to the GitHub repo and invitations,
+with an optional first build by Claude Code. `scripts/build_app.py` packages it as one runnable file.
+
 ## 0.1.0
 
 First version. The jam machinery was extracted from the BozyJam project and generalized: config-driven

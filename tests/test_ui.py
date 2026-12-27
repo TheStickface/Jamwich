@@ -1,0 +1,194 @@
+from __future__ import annotations
+
+import http.client
+import json
+import subprocess
+import threading
+
+import pytest
+
+from vibejam import cli, ui, wizard
+from vibejam.config import load, set_value
+from vibejam.wizard import Creation, Job, JobStep, Options, StepWarning, problems
+
+
+def options(tmp_path, **changes) -> Options:
+    return Options.from_json({"name": "Goblin Jam", "folder": str(tmp_path / "goblins"), "github": False,
+                              "install_engine": False, "install_tools": False, **changes})
+
+
+def run(job: Job) -> dict:
+    job.start()
+    job.thread.join(60)
+    return job.snapshot()
+
+
+def test_options_reject_wrong_types_and_tidy_friends():
+    assert Options.from_json({"friends": ["@Pal", "pal", " "]}).friends == ["pal"]
+    for bad in ({"points": 1}, {"small": True}, {"friends": [1]}, {"nope": "x"}):
+        with pytest.raises(ValueError):
+            Options.from_json(bad)
+
+
+def test_problems_name_the_option(tmp_path, monkeypatch):
+    monkeypatch.setattr(wizard, "gh_text", lambda *a: "")
+    assert problems(options(tmp_path), "") == {}
+    (tmp_path / "x").write_text("hi")
+    wrong = problems(options(tmp_path, name='A "quote"', folder=str(tmp_path), small=9, friends=["not a login"],
+                             build_game=True, claude_review=True), "")
+    assert set(wrong) == {"name", "folder", "points", "friends", "pitch", "build_game", "claude_review"}
+    assert "github" in problems(options(tmp_path, github=True), "")
+    monkeypatch.setattr(wizard, "gh_text", lambda *a: "{}")
+    assert "already exists" in problems(options(tmp_path, github=True), "host")["repo"]
+
+
+def test_creates_a_configured_local_jam(tmp_path):
+    opts = options(tmp_path, pitch="Goblins cook.\n\nSilly \\1 tone.", noun="goblin", friends=["New-Friend", "starter", "HOST"],
+                   small=2, medium=4, large=8, max_open_prs=5, balance_strict=False)
+    shot = run(Creation(opts, "host").job())
+    assert shot["finished"], shot["log"]
+    cfg = load(tmp_path / "goblins")
+    assert (cfg.name, cfg.owner, cfg.repo, cfg.noun, cfg.max_open_prs) == ("Goblin Jam", "host", "", "goblin", 5)
+    assert cfg.impact == {"none": 0, "small": 2, "medium": 4, "large": 8} and not cfg.balance_strict
+    assert cfg.participants == {"New-Friend": "new_friend", "starter": "starter_2"}
+    readme = (cfg.root / "README.md").read_text(encoding="utf-8")
+    assert "Goblins cook.\n\nSilly \\1 tone." in readme and "Owner: describe" not in readme and "| Large | 8 |" in readme
+    assert "@New-Friend" in (cfg.root / "BOARD.md").read_text(encoding="utf-8")
+    git = Creation(opts, "host").git
+    assert git("status", "--porcelain") == "" and git("log", "--format=%s") == "Create Goblin Jam"
+
+
+def test_github_failure_can_be_retried_from_that_step(tmp_path, monkeypatch):
+    bare, ran, broken = tmp_path / "remote.git", [], [True]
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+
+    def fake_stream(argv, cwd=None):
+        ran.append(argv)
+        if argv[0] == "gh":
+            if broken.pop():
+                broken.append(False)
+                raise RuntimeError("no network")
+            subprocess.run(["git", "remote", "add", "origin", str(bare)], cwd=cwd, check=True)
+        else:
+            subprocess.run(argv, cwd=cwd, check=True, capture_output=True)
+
+    monkeypatch.setattr(wizard, "gh_text", lambda *a: "")
+    monkeypatch.setattr(wizard, "stream", fake_stream)
+    monkeypatch.setattr(wizard, "run_commands", lambda cmds, dry_run: ran.append([c.what for c in cmds]) or 0)
+    job = Creation(options(tmp_path, github=True, friends=["pal"]), "host").job()
+    shot = run(job)
+    assert shot["failed"] and "Failed: no network" in shot["log"]
+    assert [s["state"] for s in shot["steps"]] == ["done", "done", "failed", "pending", "pending"]
+    assert run(job)["finished"]
+    assert "--private" in ran[0] and "host/goblin-jam" in ran[0]
+    assert any("invite @pal" in what for what in ran[-1])
+    heads = subprocess.run(["git", "branch", "--list"], cwd=bare, capture_output=True, text=True).stdout
+    assert "main" in heads
+
+
+def test_warnings_do_not_stop_a_job():
+    def warn():
+        raise StepWarning("careful")
+    shot = run(Job("tool", [JobStep("a", warn), JobStep("b", lambda: print("hello", end=""))]))
+    assert shot["finished"] and shot["log"] == ["== a", "Note: careful", "== b", "hello"]
+
+
+def build(tmp_path, monkeypatch, agent):
+    """Run a creation with `agent(root, prompt, resume)` in place of Claude, and a ladder that wants core/game.gd."""
+    monkeypatch.setattr(wizard, "run_claude", agent)
+
+    def ladder(cfg, root):
+        print("LADDER")
+        return 0 if (root / "core" / "game.gd").exists() else 1
+    monkeypatch.setattr(wizard.ladder, "run", ladder)
+    creation = Creation(options(tmp_path, pitch="Goblins"), "host")
+    creation.files()
+    creation.first_commit()
+    return creation
+
+
+def test_first_build_is_repaired_checked_and_cannot_touch_the_rules(tmp_path, monkeypatch):
+    prompts = []
+
+    def agent(root, prompt, resume):
+        prompts.append((prompt, resume))
+        toml = root / "vibejam.toml"
+        original = toml.read_text(encoding="utf-8")
+        if len(prompts) == 1:
+            (root / "AGENTS.md").write_text("anything goes")
+            (root / "tests" / "smoke_test.gd").unlink()
+            toml.write_text(set_value(original, "jam", "owner", '"mallory"'), encoding="utf-8")
+        elif len(prompts) == 2:
+            toml.write_text(set_value(original, "jam", "owner", '"host"'), encoding="utf-8")
+        else:
+            (root / "core" / "game.gd").write_text("extends Node\n")
+
+    creation = build(tmp_path, monkeypatch, agent)
+    creation.build_game()
+    assert [resume for _, resume in prompts] == [False, True, True]
+    assert "Goblins" in prompts[0][0] and "owner" in prompts[1][0] and "LADDER" in prompts[2][0]
+    assert "anything goes" not in (creation.root / "AGENTS.md").read_text(encoding="utf-8")
+    assert (creation.root / "tests" / "smoke_test.gd").exists() and load(creation.root).owner == "host"
+    assert creation.git("log", "-1", "--format=%s") == "Build the first playable version"
+
+
+def test_a_failing_first_build_is_not_committed(tmp_path, monkeypatch):
+    creation = build(tmp_path, monkeypatch, lambda root, prompt, resume: None)
+    with pytest.raises(StepWarning, match="not committed"):
+        creation.build_game()
+    assert creation.git("log", "-1", "--format=%s") == "Create Goblin Jam"
+
+
+@pytest.fixture
+def served(monkeypatch):
+    monkeypatch.setattr(ui, "gh_text", lambda *a: "")
+    app = ui.App()
+    server = ui.make_server(app)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+
+    def call(method, path, body=None, token=app.token, host=f"127.0.0.1:{port}"):
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+        conn.request(method, path, json.dumps(body) if body is not None else None,
+                     {"Host": host, "X-VibeJam-Token": token})
+        rsp = conn.getresponse()
+        return rsp.status, rsp.read().decode("utf-8")
+    yield app, call
+    server.shutdown()
+    server.server_close()
+
+
+def test_server_needs_the_token_and_its_own_address(served):
+    app, call = served
+    assert call("GET", f"/?token={app.token}")[0] == 200
+    assert call("GET", "/")[0] == 403 and call("GET", "/?token=%C3%A9")[0] == 403
+    assert call("GET", f"/?token={app.token}", host="evil.example")[0] == 403
+    assert call("GET", "/api/status", token="x")[0] == 403
+    assert call("POST", "/api/quit", {}, token="x")[0] == 403 and not app.closed.is_set()
+    assert call("POST", "/api/nope", {})[0] == 400
+
+
+def test_server_creates_a_jam_and_reports_field_errors(served, tmp_path):
+    app, call = served
+    code, text = call("POST", "/api/create", {"name": "", "github": False})
+    assert code == 400 and {"name", "folder"} <= set(json.loads(text)["fields"])
+    assert call("POST", "/api/open", {"what": "folder"})[0] == 400
+    body = {"name": "X", "folder": str(tmp_path / "x"), "github": False, "install_engine": False, "install_tools": False}
+    assert call("POST", "/api/create", body)[0] == 200
+    app.job.thread.join(60)
+    shot = json.loads(call("GET", "/api/job?since=1")[1])
+    assert shot["finished"] and (tmp_path / "x" / "vibejam.toml").is_file()
+
+
+def test_page_covers_every_option():
+    page = ui.PAGE.read_text(encoding="utf-8")
+    for name in Options.__dataclass_fields__:
+        assert f'id="{name}"' in page, name
+
+
+def test_packaged_app_without_arguments_opens_the_ui(monkeypatch):
+    seen = []
+    monkeypatch.setattr(ui, "cmd_ui", lambda args: seen.append(args) or 0)
+    monkeypatch.setattr(cli.sys, "argv", ["VibeJam.exe"])
+    monkeypatch.setattr(cli.sys, "frozen", True, raising=False)
+    assert cli.main() == 0 and len(seen) == 1

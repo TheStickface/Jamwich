@@ -164,14 +164,22 @@ def _preview(cfg: Config, text: str) -> Config:
     return parse(tomllib.loads(text), cfg.root)
 
 
+def default_handle(login: str) -> str:
+    return "".join(c if c.isalnum() else "_" for c in login.lower())
+
+
+def invite_command(cfg: Config, login: str) -> Command:
+    return Command(f"invite @{login} to {cfg.repo} with write access",
+                   ["gh", "api", "-X", "PUT", f"repos/{cfg.repo}/collaborators/{login}", "-f", "permission=push"])
+
+
 def cmd_invite(cfg: Config, args: argparse.Namespace) -> int:
     login = args.login.lstrip("@")
-    handle = args.handle or "".join(c if c.isalnum() else "_" for c in login.lower())
+    handle = args.handle or default_handle(login)
     taken = {h: who for who, h in cfg.roster().items() if who.lower() != login.lower()}
     if handle in taken or handle == cfg.starter_handle:
         raise SystemExit(f"The handle '{handle}' is already used; pick another with --handle.")
-    cmd = Command(f"invite @{login} to {cfg.repo} with write access",
-                  ["gh", "api", "-X", "PUT", f"repos/{cfg.repo}/collaborators/{login}", "-f", "permission=push"])
+    cmd = invite_command(cfg, login)
     print(f"@{login} joins as `{handle}` ({cfg.slices_dir}/{handle}/).")
     if args.dry_run:
         print(f"Dry run: {CONFIG_NAME} would gain the line `{login} = \"{handle}\"`. Nothing was changed.")

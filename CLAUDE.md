@@ -31,6 +31,9 @@ pytest
 | `vibejam/leaderboard.py` | Leaderboard SVG, published to a `leaderboard` branch |
 | `vibejam/scaffold.py` | Creating a jam from the template and re-rendering generated files |
 | `vibejam/setup_repo.py` | `new`, `init`, `invite`, `render`, `doctor`; GitHub repo setup |
+| `vibejam/wizard.py` | Creating a whole jam from one set of `Options`: validation, resumable steps (`Job`), the first build by Claude |
+| `vibejam/ui.py`, `vibejam/ui.html` | `vibejam ui`: the localhost server and its one page |
+| `scripts/build_app.py` | Packages the CLI and UI as one file with PyInstaller |
 | `vibejam/util.py` | Glob matching and git/gh subprocess helpers |
 | `vibejam/adapters/base.py` | The `EngineAdapter` protocol and `get_adapter` |
 | `vibejam/adapters/godot/` | Godot provisioning, headless runner, project check, parse gate, patterns |
@@ -44,6 +47,9 @@ pytest
 - **Untrusted text stays inert** in posted output: indented code blocks, `ci.clean()`, random `GITHUB_OUTPUT` delimiters, control characters stripped from the SVG.
 - **Nothing automatic approves, merges or awards points.** Landing is the owner's job through `/inspect-pr`.
 - **Local first.** Everything works without CI. Actions are opt-in (`[automation] actions`); `scaffold.render` writes the workflows only when it is on and removes them when it is off.
+- **The setup page is local and private.** `vibejam ui` binds to 127.0.0.1 and checks the token and `Host` on every request, because it can create repos and run programs. Paths it opens come from the job, never from the request.
+- **The first build cannot change the rules.** Claude runs with `--restricted` (no commands); `wizard.HANDS_OFF` files are restored, other `vibejam.toml` settings must be unchanged, and only a build that passes the ladder is committed.
+- **Packaged app.** With PyInstaller there is no `python -m vibejam`; start the tool again through `util.self_command()`. A new data file needs an entry in both `pyproject.toml` and `scripts/build_app.py`.
 - **Engine boundary.** Engine-specific behavior belongs behind `EngineAdapter`; gates and ladder reach it through `get_adapter`.
 - **Template naming.** `dot-x` in the template becomes `.x` in a jam. `@@NAME@@` placeholders are filled from `scaffold.values()` (`vibejam.toml` has its own dict in `scaffold.create`); an unknown one raises `KeyError`. Every template file is read as UTF-8 text.
 - **Generated vs. game files.** Only `scaffold.GENERATED` (plus `README.md` on request, or by `init` without `--keep-readme`) is rewritten after creation. Game files are never re-rendered, so template changes to them do not reach existing jams that way.
@@ -52,7 +58,7 @@ pytest
 
 ## Conventions
 
-- Standard library only at runtime; `pytest` is the only dev dependency.
+- Standard library only at runtime; `pytest` is the only dev dependency (`pyinstaller`, in the `app` extra, only builds the app).
 - Type hints throughout, `from __future__ import annotations`, a module docstring saying what the module does.
 - A command module exposes `add_parser(sub)` (`setup_repo` has `add_parsers`) and sets `fn=`. Handlers are `fn(cfg, args) -> int`; a parser with `no_config=True` gets `fn(args)`.
 - `ConfigError` and `RuntimeError` become a `vibejam:` message with exit code 2; user-facing stops elsewhere raise `SystemExit`.

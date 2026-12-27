@@ -6,7 +6,7 @@ import argparse
 import subprocess
 import sys
 
-from . import __version__, board, ci, gates, inspect_pr, ladder, leaderboard, scope, setup_repo
+from . import __version__, board, ci, gates, inspect_pr, ladder, leaderboard, scope, setup_repo, ui
 from .adapters.base import get_adapter
 from .config import Config, ConfigError, load
 from .util import utf8_streams
@@ -63,6 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="vibejam", description="Run a vibecode game jam with friends.")
     parser.add_argument("--version", action="version", version=f"vibejam-core {__version__}")
     sub = parser.add_subparsers(dest="cmd", required=True)
+    ui.add_parser(sub)
     setup_repo.add_parsers(sub)
     sub.add_parser("provision", help="install the pinned engine").set_defaults(fn=cmd_provision)
     sub.add_parser("play", help="run the game").set_defaults(fn=cmd_play)
@@ -82,6 +83,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     utf8_streams()
+    if argv is None and len(sys.argv) == 1 and getattr(sys, "frozen", False):
+        argv = ["ui"]  # the packaged app was double-clicked
     args = build_parser().parse_args(argv)
     try:
         if getattr(args, "no_config", False):

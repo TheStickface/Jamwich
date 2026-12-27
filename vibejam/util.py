@@ -24,6 +24,11 @@ def sh(*cmd: str, cwd: Path, check: bool = True) -> str:
     return proc.stdout
 
 
+def self_command() -> list[str]:
+    """How to start this program again: the packaged app itself, or `python -m vibejam`."""
+    return [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "vibejam"]
+
+
 def git_bytes(*args: str, cwd: Path) -> bytes:
     proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True)
     if proc.returncode != 0:

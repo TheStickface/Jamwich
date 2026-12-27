@@ -13,6 +13,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+app = ["pyinstaller>=6.0"]
 
 [project.scripts]
 vibejam = "vibejam.cli:main"
@@ -21,7 +22,7 @@ vibejam = "vibejam.cli:main"
 include = ["vibejam*"]
 
 [tool.setuptools.package-data]
-vibejam = ["template/**/*", "adapters/godot/*.gd"]
+vibejam = ["ui.html", "template/**/*", "adapters/godot/*.gd"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

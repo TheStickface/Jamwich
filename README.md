@@ -13,6 +13,29 @@ Godot 4 is the first supported engine. The jam machinery is engine-neutral; engi
 
 ## Start a jam
 
+### With the app
+
+Start `VibeJam` (one file, no Python needed to open it), or run `vibejam ui` if you have the command installed. It opens a guided page in your browser that:
+
+1. checks for Git, the GitHub CLI, Python and Claude Code, installs what is missing where it can (winget on Windows, Homebrew on macOS), and logs you in to GitHub;
+2. takes the jam's name, a description of the game, your friends' GitHub logins, and the settings for points, limits and checks;
+3. creates the jam: files, Godot, first commit, GitHub repo, pull request rules and invitations.
+
+You can have Claude Code build a first playable version from your description. It can only read and edit files in the jam folder, its changes to the jam's rules are undone, and the result is committed only if it passes the ladder in Godot. If a step fails, fix the cause and retry from that step.
+
+The page is served to this computer only and stops when you close the app's window.
+
+To build the app for your system, into `dist/`:
+
+```bash
+pip install -e ".[app]"
+python scripts/build_app.py
+```
+
+The app is not code-signed, so Windows or macOS may warn before opening a copy that was downloaded.
+
+### With commands
+
 You need Python 3.11+, git, and the [GitHub CLI](https://cli.github.com) logged in.
 
 ```bash
@@ -31,6 +54,7 @@ vibejam invite <friend's GitHub login>
 
 | Command | What it does |
 | --- | --- |
+| `vibejam ui` | Create a jam step by step in the browser |
 | `vibejam new <folder>` | Create a jam from the template |
 | `vibejam init` | Write `vibejam.toml`, regenerate the docs and workflows, and set up the GitHub repo |
 | `vibejam invite <login>` | Add a participant to the roster and invite them to the repo |

@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VibeJam</title>
+<style>
+:root { color-scheme: light dark; --bg:#f4f5f1; --card:#fff; --ink:#1d2420; --soft:#5b665f; --line:#d5dad3;
+  --accent:#1f7a4d; --on:#fff; --bad:#b3261e; --warn:#8a5a00; --log:#17201b; }
+@media (prefers-color-scheme: dark) { :root { --bg:#131815; --card:#1c231f; --ink:#e8ede9; --soft:#a0aca4;
+  --line:#36403a; --accent:#5cc48d; --on:#0d1a13; --bad:#ff8a80; --warn:#e7b65a; --log:#0b0f0d; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,"Segoe UI",sans-serif; }
+.shell { max-width:760px; margin:0 auto; padding:28px 20px 60px; }
+header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+header b { font-size:20px; }
+nav { display:flex; gap:6px; margin-bottom:20px; }
+nav button { flex:1; border:0; border-top:4px solid var(--line); border-radius:0; background:none; color:var(--soft);
+  padding:8px 2px; text-align:left; font-size:14px; }
+nav button[aria-current] { border-color:var(--accent); color:var(--ink); font-weight:600; }
+main { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:28px; }
+h1 { font-size:26px; line-height:1.2; margin:0 0 6px; }
+h2 { font-size:17px; margin:26px 0 4px; }
+.lead, .hint { color:var(--soft); margin:0 0 20px; }
+.hint { font-size:14px; margin:4px 0 0; }
+.field { margin:0 0 18px; }
+.field > label { display:block; font-weight:600; margin-bottom:5px; }
+input[type=text], input[type=number], textarea { width:100%; font:inherit; color:inherit; background:var(--bg);
+  border:1px solid var(--line); border-radius:8px; padding:9px 11px; }
+textarea { resize:vertical; min-height:100px; }
+[aria-invalid=true] { border-color:var(--bad) !important; }
+.err { color:var(--bad); font-size:14px; margin:4px 0 0; }
+.switch { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; padding:12px 0; border-top:1px solid var(--line); }
+.switch input { width:20px; height:20px; margin:2px 0; accent-color:var(--accent); }
+.switch label { font-weight:600; }
+.switch .hint, .switch .err { grid-column:2; margin:0; }
+.row { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:14px; }
+button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:8px;
+  padding:9px 16px; cursor:pointer; }
+button.primary { background:var(--accent); border-color:var(--accent); color:var(--on); font-weight:600; }
+button:disabled { opacity:.5; cursor:default; }
+:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+.foot { display:flex; justify-content:space-between; margin-top:26px; }
+.foot :last-child { margin-left:auto; }
+ul.plain { list-style:none; padding:0; margin:0; }
+.tool { display:flex; align-items:center; gap:12px; padding:11px 0; border-top:1px solid var(--line); }
+.tool div { flex:1; } .tool small { display:block; color:var(--soft); }
+.tag { font-size:14px; font-weight:600; } .ok { color:var(--accent); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+.step { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-top:1px solid var(--line); }
+.step.pending { color:var(--soft); } .step.running { font-weight:600; }
+pre { background:var(--log); color:#dfe8e2; font:13px/1.5 ui-monospace,Consolas,monospace; border-radius:8px;
+  padding:14px; margin:14px 0 0; height:220px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
+.note { border-left:4px solid var(--warn); padding:4px 14px; margin:18px 0 0; }
+dl { display:grid; grid-template-columns:auto 1fr; gap:7px 18px; margin:0; } dt { color:var(--soft); }
+dd { margin:0; overflow-wrap:anywhere; }
+.actions { display:flex; flex-wrap:wrap; gap:10px; margin:18px 0 0; }
+@media (max-width:520px) { main { padding:20px 16px; } nav button { font-size:12px; } }
+</style>
+</head>
+<body>
+<div class="shell">
+<header><b>VibeJam</b><button id="quit">Quit</button></header>
+<nav id="nav" aria-label="Setup steps"></nav>
+<main>
+  <p id="error" class="err" role="alert" hidden></p>
+
+  <section data-pane="Get ready">
+    <h1>Set up a game jam</h1>
+    <p class="lead">First, the programs a jam relies on. Install what is missing, then continue.</p>
+    <ul id="tools" class="plain"><li>Checking this computer...</li></ul>
+    <pre id="toolLog" hidden></pre>
+  </section>
+
+  <section data-pane="Game" hidden>
+    <h1>What are you making?</h1>
+    <p class="lead">Everyone in the jam, and their AI agents, read this before they add anything.</p>
+    <div class="field"><label for="name">Jam name</label><input type="text" id="name" maxlength="60" placeholder="Goblin Kitchen"></div>
+    <div class="field"><label for="pitch">Describe the game</label>
+      <textarea id="pitch" rows="7" placeholder="A top-down survival game in a haunted kitchen. Rounds last ten minutes. Silly tone, chunky shapes. Friends can add weapons, enemies and dishes."></textarea>
+      <p class="hint">Genre, how a session plays, the tone and look, and what friends may add.</p></div>
+    <div class="switch"><input type="checkbox" id="build_game"><label for="build_game">Have Claude build a first playable version</label>
+      <p class="hint" id="buildHint">Claude Code writes a small base game from your description, and Godot tests it. This can take a while and uses your Claude plan. When off, the jam starts with an empty scene for you to build on.</p></div>
+    <div class="field" style="margin-top:14px"><label for="folder">Folder on this computer</label><input type="text" id="folder" spellcheck="false"></div>
+  </section>
+
+  <section data-pane="Friends" hidden>
+    <h1>Where it lives, and who joins</h1>
+    <p class="lead">Friends add to the game through pull requests on GitHub.</p>
+    <div class="switch"><input type="checkbox" id="github"><label for="github">Create a GitHub repository</label>
+      <p class="hint" id="loginHint"></p></div>
+    <div id="ghOnly">
+      <div class="field"><label for="repo">Repository name</label><input type="text" id="repo" spellcheck="false">
+        <p class="hint">Write organization/name to use an organization.</p></div>
+      <div class="switch"><input type="checkbox" id="public"><label for="public">Anyone can see it</label>
+        <p class="hint">Public repositories get the live leaderboard image and enforced rules for free. On a private one, GitHub enforces the pull request rules only with a paid plan.</p></div>
+      <div class="field" style="margin-top:14px"><label for="friends">Friends' GitHub logins</label>
+        <textarea id="friends" rows="3" spellcheck="false" placeholder="One per line"></textarea>
+        <p class="hint">Each gets a GitHub invitation with write access. You can add more people later.</p></div>
+      <p class="note" id="sourceNote" hidden></p>
+    </div>
+  </section>
+
+  <section data-pane="Rules" hidden>
+    <h1>House rules</h1>
+    <p class="lead">These suit most jams as they are. You can change them later in vibejam.toml.</p>
+    <div class="switch"><input type="checkbox" id="points"><label for="points">Keep score</label>
+      <p class="hint">You award points for each idea that lands, and a board shows the standings.</p></div>
+    <div class="row" id="pointsRow">
+      <div class="field"><label for="small">Small idea</label><input type="number" id="small" min="0"></div>
+      <div class="field"><label for="medium">Medium idea</label><input type="number" id="medium" min="0"></div>
+      <div class="field"><label for="large">Large idea</label><input type="number" id="large" min="0"></div>
+      <div class="field"><label for="clean_landing">No-fail bonus</label><input type="number" id="clean_landing" min="0"></div>
+    </div>
+    <div class="switch"><input type="checkbox" id="balance_strict"><label for="balance_strict">Require a limit for every stat</label>
+      <p class="hint">New kinds of content wait until you set their minimum and maximum values.</p></div>
+    <div class="switch"><input type="checkbox" id="actions"><label for="actions">Check pull requests on GitHub automatically</label>
+      <p class="hint">Uses GitHub Actions: free for public repositories, counted minutes for private ones. When off, you run the checks on this computer.</p></div>
+    <div class="switch"><input type="checkbox" id="claude_review"><label for="claude_review">Add an automatic Claude review</label>
+      <p class="hint">Claude comments on each pull request. Needs the automatic checks above, and a token you add at the end.</p></div>
+    <div class="row" style="border-top:1px solid var(--line); padding-top:14px">
+      <div class="field"><label for="max_open_prs">Open pull requests per person</label><input type="number" id="max_open_prs" min="1"></div>
+      <div class="field"><label for="noun">A participant is called a</label><input type="text" id="noun"></div>
+      <div class="field"><label for="engine_version">Godot version</label><input type="text" id="engine_version" spellcheck="false"></div>
+    </div>
+    <div class="switch"><input type="checkbox" id="install_engine"><label for="install_engine">Install Godot</label>
+      <p class="hint">Downloads the official build if this computer does not have it yet, and tests the project with it.</p></div>
+    <div class="switch"><input type="checkbox" id="install_tools"><label for="install_tools">Install the vibejam command</label>
+      <p class="hint">Used to check and land pull requests. Needs Python.</p></div>
+  </section>
+
+  <section data-pane="Create" hidden>
+    <div id="review"><h1>Ready to create</h1>
+      <p class="lead">Nothing has been changed yet. This is what happens when you press Create jam.</p><dl id="summary"></dl></div>
+    <div id="progress" hidden><h1 id="progressTitle" aria-live="polite">Creating your jam</h1>
+      <ul id="steps" class="plain"></ul>
+      <div id="done" hidden>
+        <div class="actions"><button class="primary" data-open="play" id="play">Play</button>
+          <button data-open="editor" id="editor">Open in Godot</button><button data-open="folder">Open folder</button></div>
+        <div id="share"><h2>Send this to your friends</h2>
+          <textarea id="message" rows="9" readonly aria-label="Message for friends"></textarea>
+          <div class="actions"><button id="copy">Copy message</button></div></div>
+        <div id="tokenHelp" hidden><h2>Finish the Claude review</h2>
+          <p class="hint">Only you can add your token. Run these two commands in a terminal:</p>
+          <textarea id="tokenText" rows="2" readonly aria-label="Token commands"></textarea></div>
+      </div>
+      <pre id="log" tabindex="0" aria-label="Details"></pre></div>
+  </section>
+  <div class="foot"><button id="back">Back</button><button id="next" class="primary">Continue</button></div>
+</main>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const token = new URLSearchParams(location.search).get("token");
+const panes = [...document.querySelectorAll("[data-pane]")];
+const CHECKS = ["build_game","github","public","points","balance_strict","actions","claude_review","install_engine","install_tools"];
+const NUMBERS = ["small","medium","large","clean_landing","max_open_prs"];
+const TEXTS = ["name","pitch","folder","repo","noun","engine_version"];
+const LINKS = {git:"git-scm.com", gh:"cli.github.com", python:"python.org/downloads", claude:"claude.com/claude-code"};
+const WHY = {git:"Keeps the jam's history. Required.", gh:"Creates the repository and invites friends.",
+  python:"Runs the vibejam command that checks pull requests.", claude:"Optional. Builds a first version and reviews pull requests."};
+let status = null, at = 0, creating = false, touched = {};
+
+async function call(path, body) {
+  const res = await fetch(path, {method: body ? "POST" : "GET", headers: {"X-VibeJam-Token": token,
+    "Content-Type": "application/json"}, body: body && JSON.stringify(body)});
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(new Error(data.error), {fields: data.fields || {}});
+  return data;
+}
+function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+function fail(err) {
+  const lost = err instanceof TypeError;
+  $("error").textContent = lost ? "VibeJam is not running any more. Start it again." : err.message;
+  $("error").hidden = false;
+}
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+function show(i) {
+  at = i;
+  panes.forEach((p, n) => p.hidden = n !== i);
+  [...$("nav").children].forEach((b, n) => { n === i ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"); b.disabled = creating; });
+  $("error").hidden = true;
+  $("back").hidden = i === 0 || creating;
+  $("next").hidden = creating;
+  $("next").textContent = i === panes.length - 1 ? "Create jam" : "Continue";
+  if (i === panes.length - 1 && !creating) summary();
+}
+function answers() {
+  const out = {};
+  CHECKS.forEach(k => out[k] = $(k).checked);
+  NUMBERS.forEach(k => out[k] = parseInt($(k).value, 10) || 0);
+  TEXTS.forEach(k => out[k] = $(k).value);
+  out.friends = out.github ? $("friends").value.split(/[\s,]+/).filter(Boolean) : [];
+  if (!out.github) out.actions = out.claude_review = out.public = false;
+  if (!out.actions) out.claude_review = false;
+  return out;
+}
+function sync() {
+  if (!status) return;
+  const s = slug($("name").value);
+  if (!touched.folder) $("folder").value = status.home + (s ? status.sep + s : "");
+  if (!touched.repo) $("repo").value = s;
+  $("ghOnly").hidden = !$("github").checked;
+  $("pointsRow").hidden = !$("points").checked;
+  $("actions").disabled = !$("github").checked;
+  $("claude_review").disabled = !$("github").checked || !$("actions").checked;
+  if ($("build_game").checked) $("install_engine").checked = true;
+  $("install_engine").disabled = $("build_game").checked;
+}
+function summary() {
+  const a = answers(), rows = [["Jam", a.name || "(no name yet)"], ["Folder", a.folder],
+    ["GitHub", a.github ? `Create ${a.repo.includes("/") ? a.repo : status.login + "/" + a.repo} (${a.public ? "public" : "private"})` : "No repository"]];
+  if (a.github) rows.push(["Invite", a.friends.length ? a.friends.join(", ") : "Nobody yet"]);
+  rows.push(["First version", a.build_game ? "Built by Claude from your description" : "Empty scene"],
+    ["Score", a.points ? `${a.small} / ${a.medium} / ${a.large} points, plus ${a.clean_landing} for no failed check` : "Off"],
+    ["Checks", a.actions ? "On GitHub" + (a.claude_review ? ", with a Claude review" : "") : "On this computer"],
+    ["Install", [a.install_engine && "Godot " + a.engine_version, a.install_tools && "vibejam command"].filter(Boolean).join(", ") || "Nothing"]);
+  $("summary").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", k), el("dd", v)]));
+}
+function mark(errors) {
+  document.querySelectorAll(".err:not(#error)").forEach(e => e.remove());
+  document.querySelectorAll("[aria-invalid]").forEach(e => { e.removeAttribute("aria-invalid"); e.removeAttribute("aria-describedby"); });
+  let first = null;
+  for (const [key, text] of Object.entries(errors)) {
+    const input = $(key), note = el("p", text, "err");
+    note.id = key + "-err"; input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", note.id);
+    input.closest(".field, .switch").append(note);
+    if (!first || input.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) first = input;
+  }
+  if (first) { show(panes.indexOf(first.closest("[data-pane]"))); first.focus(); }
+}
+function drawTools() {
+  const rows = Object.entries(status.tools).map(([key, t]) => {
+    const li = el("li", "", "tool"), box = el("div", t.title); box.append(el("small", WHY[key]));
+    li.append(box);
+    if (t.ok) li.append(el("span", "Installed", "tag ok"));
+    else if (t.can_install) { const b = el("button", "Install"); b.setAttribute("aria-label", "Install " + t.title); b.onclick = () => tool(key); li.append(b); }
+    else li.append(el("span", "Get it at " + LINKS[key], "tag warn"));
+    return li;
+  });
+  const li = el("li", "", "tool"), box = el("div", "GitHub login");
+  box.append(el("small", status.login ? "Logged in as " + status.login : "Needed to create a repository."));
+  li.append(box);
+  if (status.login) li.append(el("span", "Ready", "tag ok"));
+  else { const b = el("button", "Log in"); b.disabled = !status.tools.gh.ok; b.onclick = () => tool("login"); li.append(b); }
+  $("tools").replaceChildren(...rows, li);
+  $("next").disabled = !status.tools.git.ok;
+  $("loginHint").textContent = status.login ? "Created on your account, " + status.login + "." : "Log in to GitHub on the first step to use this.";
+  $("build_game").disabled = !status.tools.claude.ok;
+  if (!status.tools.claude.ok) $("build_game").checked = false;
+  $("sourceNote").hidden = !status.source_private;
+  $("sourceNote").textContent = `The jam's tools install from github.com/${status.source}, which is private. Friends can use them only after its owner makes it public or gives them read access.`;
+}
+async function loadStatus(first) {
+  status = await call("/api/status");
+  if (first) {
+    CHECKS.forEach(k => $(k).checked = status.defaults[k]);
+    NUMBERS.concat(["noun", "engine_version"]).forEach(k => $(k).value = status.defaults[k]);
+    $("github").checked = !!status.login;
+    $("install_tools").checked = status.tools.python.ok;
+  }
+  drawTools(); sync();
+}
+async function follow(log, draw) {
+  let next = 0; log.textContent = "";
+  for (;;) {
+    const job = await call("/api/job?since=" + next);
+    next = job.next;
+    if (job.log.length) {
+      const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+      log.append(job.log.join("\n") + "\n");
+      if (stick) log.scrollTop = log.scrollHeight;
+    }
+    if (draw) draw(job);
+    if (!job.running) return job;
+    await new Promise(r => setTimeout(r, 700));
+  }
+}
+async function tool(name) {
+  $("error").hidden = true;
+  document.querySelectorAll("#tools button").forEach(b => b.disabled = true);
+  $("next").disabled = true;
+  try {
+    await call("/api/tool", {name});
+    $("toolLog").hidden = false;
+    const job = await follow($("toolLog"));
+    const before = status.login;
+    await loadStatus(false);
+    if (!before && status.login) { $("github").checked = true; sync(); }
+    if (job.failed) fail(new Error("That did not work. The details are below."));
+  } catch (err) { drawTools(); fail(err); }
+}
+const WORDS = {pending:["Waiting",""], running:["Working...",""], done:["Done","ok"], warning:["Done, with a note","warn"], failed:["Failed","bad"]};
+function drawJob(job) {
+  $("steps").replaceChildren(...job.steps.map(s => {
+    const li = el("li", "", "step " + s.state); li.append(el("span", s.title), el("span", WORDS[s.state][0], "tag " + WORDS[s.state][1])); return li;
+  }));
+  const title = job.finished ? job.info.options.name + " is ready" : job.failed && !job.running ? "A step failed" : "Creating your jam";
+  if ($("progressTitle").textContent !== title) $("progressTitle").textContent = title;
+}
+async function watch() {
+  creating = true; show(panes.length - 1);
+  $("review").hidden = true; $("progress").hidden = false;
+  const job = await follow($("log"), drawJob), info = job.info;
+  if (job.finished) {
+    $("done").hidden = false;
+    $("play").hidden = $("editor").hidden = !info.options.install_engine;
+    $("share").hidden = !info.repo;
+    const folders = Object.entries(info.handles).map(([who, h]) => `  ${who}: slices/${h}/`).join("\n");
+    $("message").value = `You're invited to ${info.options.name}!\n\n1. Accept the invitation: https://github.com/${info.repo}/invitations\n` +
+      `2. Install Git and Python 3.11 or newer, then clone https://github.com/${info.repo}\n` +
+      `3. In that folder run: .\\launcher.bat setup   (Mac or Linux: sh launcher.sh setup)\n` +
+      `4. Point your AI agent at README.md and AGENTS.md, and tell it your idea.` + (folders ? `\n\nYour folder:\n${folders}` : "");
+    $("tokenHelp").hidden = !info.options.claude_review;
+    $("tokenText").value = `claude setup-token\ngh secret set CLAUDE_CODE_OAUTH_TOKEN --env inspector --repo ${info.repo}`;
+  } else {
+    $("next").hidden = false; $("next").disabled = false; $("next").textContent = "Retry from this step";
+  }
+}
+$("next").onclick = async () => {
+  if (at < panes.length - 1) return show(at + 1);
+  $("next").disabled = true; $("error").hidden = true;
+  try {
+    if (creating) await call("/api/retry", {});
+    else { mark({}); await call("/api/create", answers()); }
+    await watch();
+  } catch (err) { if (err.fields && Object.keys(err.fields).length) mark(err.fields); fail(err); }
+  finally { $("next").disabled = false; }
+};
+$("back").onclick = () => show(at - 1);
+document.querySelectorAll("[data-open]").forEach(b => b.onclick = async () => {
+  $("error").hidden = true;
+  try { await call("/api/open", {what: b.dataset.open}); } catch (err) { fail(err); }
+});
+$("copy").onclick = async () => { await navigator.clipboard.writeText($("message").value); $("copy").textContent = "Copied"; };
+$("quit").onclick = async () => {
+  try { await call("/api/quit", {}); document.querySelector("main").replaceChildren(el("p", "VibeJam has closed. You can close this tab.")); $("nav").hidden = $("quit").hidden = true; }
+  catch (err) { fail(err); }
+};
+document.addEventListener("input", e => { if (e.target.id === "folder" || e.target.id === "repo") touched[e.target.id] = !!e.target.value; sync(); });
+panes.forEach((p, i) => { const b = el("button", p.dataset.pane); b.onclick = () => { if (!creating && status && status.tools.git.ok) show(i); }; $("nav").append(b); });
+show(0); $("next").disabled = true;
+loadStatus(true).then(() => { if (status.job) watch().catch(fail); }).catch(fail);
+</script>
+</body>
+</html>
