@@ -55,7 +55,7 @@ Every numeric field a slice registers must sit inside the caps in the `[balance]
 1. Branch in this repo (no forks) and keep your work in your slice folder.
 2. Commit, then run `vibejam check`; it must end in `CHECK OK`.
 3. Open a PR into `@@MAIN@@` and list each separate idea in the description.
-4. The owner checks open PRs with `vibejam inspect`, which records the result on your PR, and lands passing ones with `/inspect-pr`.
+4. The owner checks open PRs with `vibejam inspect`, which records the result on your PR, and lands passing ones by asking their AI agent to "inspect PR 12", which follows the [`inspect-pr` skill](.agents/skills/inspect-pr/SKILL.md).
 
 The full rules are in [`AGENTS.md`](AGENTS.md).
 

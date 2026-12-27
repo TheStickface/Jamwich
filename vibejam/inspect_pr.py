@@ -10,7 +10,7 @@ The gates only read the PR. `--ladder` also runs the PR's code on this computer,
 merge worktree, and only for PRs whose gates passed. Read the diff of a PR you do not trust first.
 
 A "Jam check" comment is an automatic result, not the owner's verdict: it never merges, awards
-points or costs a clean landing. The owner lands PRs with /inspect-pr.
+points or costs a clean landing. The owner lands PRs with the inspect-pr skill.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ def render(cfg: Config, sha: str, report: gates.Report, ladder: str, log: str) -
     if not passed:
         lines += ["Push fixes to this PR and it will be checked again.", ""]
     lines.append(f"Automatic check run by @{cfg.owner}. It is not the final verdict: "
-                 "the owner reads the diff and lands PRs with `/inspect-pr`.")
+                 "the owner reads the diff and lands PRs with the `inspect-pr` skill.")
     return passed, "\n".join(lines) + "\n"
 
 

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import contextlib
 import io
-import json
 import os
 import re
 import shutil
@@ -19,7 +18,7 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any, Callable
 
-from . import board, ladder, scaffold
+from . import agents, board, ladder, scaffold
 from .adapters.base import get_adapter
 from .config import CONFIG_NAME, Config, ConfigError, load, set_value, toml_string
 from .setup_repo import default_handle, gh_text, github_commands, invite_command, run_commands
@@ -27,14 +26,16 @@ from .setup_repo import default_handle, gh_text, github_commands, invite_command
 MAIN = "main"
 STARTER = "starter"
 REPAIRS = 2
-CLAUDE_TIMEOUT = 45 * 60
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 REPO = re.compile(r"(?:[A-Za-z0-9-]+/)?[A-Za-z0-9._-]+")
 # The name is written into GDScript, TOML and a .bat file, so characters special to those are refused.
 BAD_NAME = re.compile(r'[\x00-\x1f"\\%<>|^@]')
+# Places that belong to the host alone, so new files are removed from them too.
+RULE_DIRS = [".agents", ".claude", ".codex", ".gemini", ".opencode", ".cursor", "opencode.json", "opencode.jsonc",
+             ".github", "board"]
 # What the first-build agent may not change. It may add tests, but not alter the ones the jam ships.
-HANDS_OFF = ["tests", ".claude", "AGENTS.md", "CLAUDE.md", "CODEOWNERS", "requirements-jam.txt", ".gitignore",
-             ".gitattributes", "board", "BOARD.md", "launcher.bat", "launcher.sh"]
+HANDS_OFF = ["tests", *RULE_DIRS, "AGENTS.md", "CLAUDE.md", "GEMINI.md", "CODEOWNERS", "requirements-jam.txt", ".gitignore",
+             ".gitattributes", "BOARD.md", "launcher.bat", "launcher.sh"]
 AGENT_MAY_SET = {"root", "balance_kinds", "ratios", "domains", "forbid", "scope_exclude"}
 
 
@@ -51,6 +52,8 @@ class Options:
     engine_version: str = "4.8-stable"
     install_engine: bool = True
     build_game: bool = False
+    agent: str = ""
+    agent_command: str = ""
     install_tools: bool = True
     github: bool = True
     repo: str = ""
@@ -111,9 +114,13 @@ def problems(opts: Options, login: str) -> dict[str, str]:
     if "@@" in opts.pitch:
         out["pitch"] = "The description cannot contain @@."
     if opts.build_game and not opts.pitch:
-        out["pitch"] = "Describe the game so Claude knows what to build."
+        out["pitch"] = "Describe the game so the agent knows what to build."
     if opts.build_game and not opts.install_engine:
         out["build_game"] = "The first build is tested in Godot, so Godot must be installed too."
+    if opts.build_game:
+        wrong = agents.problem(opts.agent, opts.agent_command)
+        if wrong:
+            out[wrong[0]] = wrong[1]
     bad = [f for f in opts.friends if not LOGIN.fullmatch(f)]
     if bad:
         out["friends"] = f"Not a GitHub login: {', '.join(bad)}"
@@ -275,52 +282,16 @@ game that friends can extend with slices:
 - In README.md, rewrite the section "The game right now" to describe what you built, the controls, and the
   kinds and fields slices can register. Keep the host's intent.
 
-You cannot run commands. The project's checks run in Godot when you finish, and you will be shown any failure.
+Work without asking questions; nobody is there to answer. Do not use git, and do not run or install anything.
+The project's checks run in Godot when you finish.
 """
 
-REPAIR_PROMPT = """The checks failed. Fix the cause in the project files, under the same rules as before.
+REPAIR_PROMPT = """
+A first version is already in the project, but the checks failed. Do not start over: find the cause in the
+project files and fix it, under the rules above.
 
 {output}
 """
-
-
-def run_claude(root: Path, prompt: str, resume: bool) -> None:
-    """One headless Claude Code turn that can only read and edit files inside the jam folder."""
-    exe = shutil.which("claude")
-    if not exe:
-        raise RuntimeError("Claude Code is not installed.")
-    argv = [exe, "-p", "--restricted", "--strict-mcp-config", "--permission-mode", "acceptEdits",
-            "--output-format", "stream-json", "--verbose", *(["--continue"] if resume else [])]
-    proc = subprocess.Popen(argv, cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, encoding="utf-8", errors="replace")
-    assert proc.stdin is not None and proc.stdout is not None
-    timer = threading.Timer(CLAUDE_TIMEOUT, proc.kill)
-    timer.start()
-    error = "it ended without a result"
-    try:
-        proc.stdin.write(prompt)
-        proc.stdin.close()
-        for line in proc.stdout:
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
-                if line.strip():
-                    print(line.strip())
-                    error = line.strip()
-                continue
-            if event.get("type") == "assistant":
-                for part in event["message"]["content"]:
-                    if part.get("type") == "text":
-                        print(part["text"])
-                    elif part.get("type") == "tool_use" and part["name"] in ("Write", "Edit"):
-                        print(f"{part['name']}: {Path(part['input'].get('file_path', '?')).name}")
-            elif event.get("type") == "result":
-                error = str(event.get("result") or "unknown error") if event.get("is_error") else ""
-        proc.wait()
-    finally:
-        timer.cancel()
-    if error:
-        raise RuntimeError(f"Claude Code stopped: {error}")
 
 
 class Creation:
@@ -349,7 +320,7 @@ class Creation:
                       JobStep("Test the new project in Godot", self.verify)]
         steps.append(JobStep("Save the first commit", self.first_commit))
         if o.build_game:
-            steps.append(JobStep("Build the first playable version with Claude", self.build_game))
+            steps.append(JobStep(f"Build the first playable version with {agents.title(o.agent)}", self.build_game))
         if o.github:
             steps += [JobStep(f"Create {self.repo} on GitHub", self.create_repo),
                       JobStep("Set up the pull request rules", self.protect)]
@@ -425,27 +396,31 @@ class Creation:
         self.commit(f"Create {self.opts.name}")
 
     def build_game(self) -> None:
-        before, prompt = asdict(self.cfg), BUILD_PROMPT.format(pitch=self.opts.pitch, slices=self.cfg.slices_dir)
-        failure = ""
-        for attempt in range(REPAIRS + 1):
+        o, base, before = self.opts, self.git("rev-parse", "HEAD"), asdict(self.cfg)
+        prompt = brief = BUILD_PROMPT.format(pitch=o.pitch, slices=self.cfg.slices_dir)
+        for _attempt in range(REPAIRS + 1):
             try:
-                run_claude(self.root, prompt, resume=attempt > 0)
-            except RuntimeError as exc:
+                agents.run(o.agent, o.agent_command, self.root, prompt)
+            except (RuntimeError, OSError) as exc:
+                self.restore_rules(base)
                 raise StepWarning(f"{exc}. The jam continues without a first build; anything already written is in "
                                   "the folder, not committed.") from exc
-            self.restore_rules()
+            self.restore_rules(base)
             failure = self.build_failure(before)
             if not failure:
                 self.commit("Build the first playable version")
                 return
-            prompt = REPAIR_PROMPT.format(output=failure)
+            prompt = brief + REPAIR_PROMPT.format(output=failure)
         raise StepWarning("The first build still fails its checks, so it was not committed. It is in the folder for "
                           "you to finish or discard; the details are above.")
 
-    def restore_rules(self) -> None:
-        paths = [p for p in (*HANDS_OFF, ".github") if (self.root / p).exists() or p in HANDS_OFF]
-        tracked = [p for p in paths if self.git("ls-files", "--", p)]
-        self.git("checkout", "HEAD", "--", *tracked)
+    def restore_rules(self, base: str) -> None:
+        """Undo what the agent did to git history and to the host's files, whatever it was allowed to run."""
+        self.git("symbolic-ref", "HEAD", f"refs/heads/{MAIN}")
+        self.git("reset", "-q", "--soft", base)
+        self.git("checkout", base, "--", *(p for p in HANDS_OFF if self.git("ls-tree", base, "--", p)))
+        self.git("reset", "-q", base)
+        self.git("clean", "-ffdqx", "--", *RULE_DIRS)
 
     def build_failure(self, before: dict[str, Any]) -> str:
         try:

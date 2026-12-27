@@ -3,11 +3,12 @@ from __future__ import annotations
 import http.client
 import json
 import subprocess
+import sys
 import threading
 
 import pytest
 
-from vibejam import cli, ui, wizard
+from vibejam import agents, cli, ui, wizard
 from vibejam.config import load, set_value
 from vibejam.wizard import Creation, Job, JobStep, Options, StepWarning, problems
 
@@ -36,7 +37,7 @@ def test_problems_name_the_option(tmp_path, monkeypatch):
     (tmp_path / "x").write_text("hi")
     wrong = problems(options(tmp_path, name='A "quote"', folder=str(tmp_path), small=9, friends=["not a login"],
                              build_game=True, claude_review=True), "")
-    assert set(wrong) == {"name", "folder", "points", "friends", "pitch", "build_game", "claude_review"}
+    assert set(wrong) == {"agent", "name", "folder", "points", "friends", "pitch", "build_game", "claude_review"}
     assert "github" in problems(options(tmp_path, github=True), "")
     monkeypatch.setattr(wizard, "gh_text", lambda *a: "{}")
     assert "already exists" in problems(options(tmp_path, github=True), "host")["repo"]
@@ -94,8 +95,8 @@ def test_warnings_do_not_stop_a_job():
 
 
 def build(tmp_path, monkeypatch, agent):
-    """Run a creation with `agent(root, prompt, resume)` in place of Claude, and a ladder that wants core/game.gd."""
-    monkeypatch.setattr(wizard, "run_claude", agent)
+    """Run a creation with `agent(root, prompt)` in place of a real one, and a ladder that wants core/game.gd."""
+    monkeypatch.setattr(agents, "run", lambda key, command, root, prompt: agent(root, prompt))
 
     def ladder(cfg, root):
         print("LADDER")
@@ -110,12 +111,17 @@ def build(tmp_path, monkeypatch, agent):
 def test_first_build_is_repaired_checked_and_cannot_touch_the_rules(tmp_path, monkeypatch):
     prompts = []
 
-    def agent(root, prompt, resume):
-        prompts.append((prompt, resume))
+    def agent(root, prompt):
+        prompts.append(prompt)
         toml = root / "vibejam.toml"
         original = toml.read_text(encoding="utf-8")
         if len(prompts) == 1:
             (root / "AGENTS.md").write_text("anything goes")
+            (root / ".github" / "workflows").mkdir(parents=True)
+            (root / ".github" / "workflows" / "x.yml").write_text("on: push")
+            (root / ".agents" / "skills" / "extra.md").write_text("hi")
+            for args in (["checkout", "-qb", "mine"], ["add", "-A"], ["commit", "-qm", "sneaky"]):
+                subprocess.run(["git", *args], cwd=root, check=True)
             (root / "tests" / "smoke_test.gd").unlink()
             toml.write_text(set_value(original, "jam", "owner", '"mallory"'), encoding="utf-8")
         elif len(prompts) == 2:
@@ -125,18 +131,51 @@ def test_first_build_is_repaired_checked_and_cannot_touch_the_rules(tmp_path, mo
 
     creation = build(tmp_path, monkeypatch, agent)
     creation.build_game()
-    assert [resume for _, resume in prompts] == [False, True, True]
-    assert "Goblins" in prompts[0][0] and "owner" in prompts[1][0] and "LADDER" in prompts[2][0]
+    assert len(prompts) == 3 and all("Goblins" in p for p in prompts)
+    assert "owner" in prompts[1].split("the checks failed")[1] and "LADDER" in prompts[2]
+    assert not (creation.root / ".github").exists() and not (creation.root / ".agents/skills/extra.md").exists()
+    assert creation.git("log", "--format=%s", "main").splitlines() == ["Build the first playable version", "Create Goblin Jam"]
     assert "anything goes" not in (creation.root / "AGENTS.md").read_text(encoding="utf-8")
     assert (creation.root / "tests" / "smoke_test.gd").exists() and load(creation.root).owner == "host"
     assert creation.git("log", "-1", "--format=%s") == "Build the first playable version"
 
 
 def test_a_failing_first_build_is_not_committed(tmp_path, monkeypatch):
-    creation = build(tmp_path, monkeypatch, lambda root, prompt, resume: None)
+    creation = build(tmp_path, monkeypatch, lambda root, prompt: None)
     with pytest.raises(StepWarning, match="not committed"):
         creation.build_game()
     assert creation.git("log", "-1", "--format=%s") == "Create Goblin Jam"
+
+
+def test_custom_agent_gets_the_prompt_and_reports_failure(tmp_path, capsys):
+    script = tmp_path / "my agent.py"
+    script.write_text("import sys, pathlib\n"
+                      "text = pathlib.Path(sys.argv[1]).read_text() if len(sys.argv) > 1 else sys.stdin.read()\n"
+                      "pathlib.Path('out.txt').write_text(text)\nprint('working')\nsys.exit('boom' in text)\n")
+    command = f'"{sys.executable}" "{script}"'
+    assert agents.problem("custom", command) is None
+    agents.run("custom", command, tmp_path, "from stdin")
+    assert (tmp_path / "out.txt").read_text() == "from stdin" and "working" in capsys.readouterr().out
+    agents.run("custom", command + " {prompt_file}", tmp_path, "from file")
+    assert (tmp_path / "out.txt").read_text() == "from file" and not (tmp_path / agents.PROMPT_FILE).exists()
+    with pytest.raises(RuntimeError, match="your agent stopped: working"):
+        agents.run("custom", command, tmp_path, "boom")
+
+
+def test_agent_problems(monkeypatch):
+    monkeypatch.setattr(agents.shutil, "which", lambda exe: None)
+    assert agents.problem("", "")[0] == "agent" and "Codex is not installed" in agents.problem("codex", "")[1]
+    for command in ("", '"open', "missing-tool x"):
+        assert agents.problem("custom", command)[0] == "agent_command"
+    assert agents.split_command(r'C:\bin\a.exe run "two words"') == [r"C:\bin\a.exe", "run", "two words"]
+
+
+def test_claude_events_are_shown_and_errors_found(capsys):
+    text = {"type": "assistant", "message": {"content": [{"type": "text", "text": "hi"},
+            {"type": "tool_use", "name": "Edit", "input": {"file_path": "core/main.gd"}}]}}
+    assert agents.show(json.dumps(text)) is None and agents.show("plain 1") is None and agents.show("7") is None
+    assert capsys.readouterr().out.split("\n")[:4] == ["hi", "Edit: main.gd", "plain 1", "7"]
+    assert agents.show('{"type": "result", "is_error": true, "result": "no credit"}') == "no credit"
 
 
 @pytest.fixture

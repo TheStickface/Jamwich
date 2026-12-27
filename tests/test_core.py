@@ -119,7 +119,7 @@ def test_verdict_comment(jam):
     cfg = jam.cfg
     verdict, body = ci.render(cfg, 7, "abcdef1234", REVIEW, "ok", "", "https://example/run")
     assert verdict == "PASS" and body.startswith("## Jam Inspector: PASS  (commit abcdef1)")
-    assert "Suggested points: 1" in body and "@host decides: `/inspect-pr 7`" in body
+    assert "Suggested points: 1" in body and "@host decides: ask your AI agent to `inspect PR 7`" in body
     assert "a new greeting @\u200bhost" in body  # reviewer text cannot ping anyone
 
     verdict, body = ci.render(cfg, 7, "abcdef1234", REVIEW, "fail", "[FAIL] smoke test\nboom", "https://example/run")

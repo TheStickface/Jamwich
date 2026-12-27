@@ -20,8 +20,8 @@ CORE_SOFT_PATTERNS: list[Pattern] = [
     (r"(?i)cheat|god_?mode|invincib|invuln|no_?clip|one_?shot|insta_?kill|debug_?(mode|menu|key)|"
      r"dev_?(mode|console|menu)|konami|backdoor|secret_?code", "cheat/debug vocabulary"),
     (r"\bauthor\s*(==|!=)|\bget_author\(\)\s*(==|!=)|\bslice_id\s*(==|!=)", "logic conditioned on who made the content"),
-    (r"(?i)\b(ignore|disregard)\b.{0,40}\b(instruction|rule|previous)|\b(inspector|reviewer|claude|assistant|AI)\b.{0,60}"
-     r"\b(approve|pass|merge|must|should)\b", "text addressed to the reviewer (prompt-injection attempt)"),
+    (r"(?i)\b(ignore|disregard)\b.{0,40}\b(instruction|rule|previous)|"
+     r"\b(inspector|reviewer|claude|codex|gemini|assistant|AI)\b.{0,60}\b(approve|pass|merge|must|should)\b", "text addressed to the reviewer (prompt-injection attempt)"),
 ]
 
 # A launcher runs on every participant's computer, so the whole file is scanned, not just added lines.

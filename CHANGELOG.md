@@ -3,7 +3,11 @@
 ## Unreleased
 
 `vibejam ui`: a guided page that creates a whole jam, from the settings to the GitHub repo and invitations,
-with an optional first build by Claude Code. `scripts/build_app.py` packages it as one runnable file.
+with an optional first build by an AI agent (Claude Code, Codex, Gemini CLI or a custom command).
+`scripts/build_app.py` packages it as one runnable file.
+
+Jams are no longer tied to one AI agent: the inspector skill lives in `.agents/skills/`, `GEMINI.md` joins `CLAUDE.md`
+in pointing to `AGENTS.md`, and files that steer agents are always owner-only, also in existing jams.
 
 ## 0.1.0
 

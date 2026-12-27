@@ -31,7 +31,8 @@ pytest
 | `vibejam/leaderboard.py` | Leaderboard SVG, published to a `leaderboard` branch |
 | `vibejam/scaffold.py` | Creating a jam from the template and re-rendering generated files |
 | `vibejam/setup_repo.py` | `new`, `init`, `invite`, `render`, `doctor`; GitHub repo setup |
-| `vibejam/wizard.py` | Creating a whole jam from one set of `Options`: validation, resumable steps (`Job`), the first build by Claude |
+| `vibejam/wizard.py` | Creating a whole jam from one set of `Options`: validation, resumable steps (`Job`), the first build by an AI agent |
+| `vibejam/agents.py` | The AI agents that can do the first build: how each is found, installed and run unattended |
 | `vibejam/ui.py`, `vibejam/ui.html` | `vibejam ui`: the localhost server and its one page |
 | `scripts/build_app.py` | Packages the CLI and UI as one file with PyInstaller |
 | `vibejam/util.py` | Glob matching and git/gh subprocess helpers |
@@ -48,8 +49,9 @@ pytest
 - **Nothing automatic approves, merges or awards points.** Landing is the owner's job through `/inspect-pr`.
 - **Local first.** Everything works without CI. Actions are opt-in (`[automation] actions`); `scaffold.render` writes the workflows only when it is on and removes them when it is off.
 - **The setup page is local and private.** `vibejam ui` binds to 127.0.0.1 and checks the token and `Host` on every request, because it can create repos and run programs. Paths it opens come from the job, never from the request.
-- **The first build cannot change the rules.** Claude runs with `--restricted` (no commands); `wizard.HANDS_OFF` files are restored, other `vibejam.toml` settings must be unchanged, and only a build that passes the ladder is committed.
+- **The first build cannot change the rules.** An agent may be able to run commands, so git history and `wizard.HANDS_OFF` files are restored and new files in `wizard.RULE_DIRS` removed, other `vibejam.toml` settings must be unchanged, and only a build that passes the ladder is committed.
 - **Packaged app.** With PyInstaller there is no `python -m vibejam`; start the tool again through `util.self_command()`. A new data file needs an entry in both `pyproject.toml` and `scripts/build_app.py`.
+- **No favourite agent.** Shared rules go in `AGENTS.md` and `.agents/skills/`; the `.claude` skill, `CLAUDE.md` and `GEMINI.md` in the template only point there. `config.AGENT_FILES` are always protected. The automatic review in Actions is the one Claude-only part.
 - **Engine boundary.** Engine-specific behavior belongs behind `EngineAdapter`; gates and ladder reach it through `get_adapter`.
 - **Template naming.** `dot-x` in the template becomes `.x` in a jam. `@@NAME@@` placeholders are filled from `scaffold.values()` (`vibejam.toml` has its own dict in `scaffold.create`); an unknown one raises `KeyError`. Every template file is read as UTF-8 text.
 - **Generated vs. game files.** Only `scaffold.GENERATED` (plus `README.md` on request, or by `init` without `--keep-readme`) is rewritten after creation. Game files are never re-rendered, so template changes to them do not reach existing jams that way.

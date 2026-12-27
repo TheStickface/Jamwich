@@ -26,7 +26,7 @@ h2 { font-size:17px; margin:26px 0 4px; }
 .hint { font-size:14px; margin:4px 0 0; }
 .field { margin:0 0 18px; }
 .field > label { display:block; font-weight:600; margin-bottom:5px; }
-input[type=text], input[type=number], textarea { width:100%; font:inherit; color:inherit; background:var(--bg);
+input[type=text], input[type=number], select, textarea { width:100%; font:inherit; color:inherit; background:var(--bg);
   border:1px solid var(--line); border-radius:8px; padding:9px 11px; }
 textarea { resize:vertical; min-height:100px; }
 [aria-invalid=true] { border-color:var(--bad) !important; }
@@ -69,6 +69,9 @@ dd { margin:0; overflow-wrap:anywhere; }
     <h1>Set up a game jam</h1>
     <p class="lead">First, the programs a jam relies on. Install what is missing, then continue.</p>
     <ul id="tools" class="plain"><li>Checking this computer...</li></ul>
+    <h2>AI agents</h2>
+    <p class="hint" style="margin-bottom:10px">Optional. Any one of these can build a first version for you. Everyone in the jam can use whichever agent they like.</p>
+    <ul id="agents" class="plain"></ul>
     <pre id="toolLog" hidden></pre>
   </section>
 
@@ -79,8 +82,14 @@ dd { margin:0; overflow-wrap:anywhere; }
     <div class="field"><label for="pitch">Describe the game</label>
       <textarea id="pitch" rows="7" placeholder="A top-down survival game in a haunted kitchen. Rounds last ten minutes. Silly tone, chunky shapes. Friends can add weapons, enemies and dishes."></textarea>
       <p class="hint">Genre, how a session plays, the tone and look, and what friends may add.</p></div>
-    <div class="switch"><input type="checkbox" id="build_game"><label for="build_game">Have Claude build a first playable version</label>
-      <p class="hint" id="buildHint">Claude Code writes a small base game from your description, and Godot tests it. This can take a while and uses your Claude plan. When off, the jam starts with an empty scene for you to build on.</p></div>
+    <div class="switch"><input type="checkbox" id="build_game"><label for="build_game">Have an AI agent build a first playable version</label>
+      <p class="hint" id="buildHint">The agent writes a small base game from your description, and Godot tests it. This can take a while and uses your own plan or credits with that agent. When off, the jam starts with an empty scene for you to build on.</p></div>
+    <div id="agentRow" hidden>
+      <div class="field" style="margin-top:14px"><label for="agent">Agent</label><select id="agent"></select></div>
+      <div class="field" id="commandRow"><label for="agent_command">Command that starts your agent</label>
+        <input type="text" id="agent_command" spellcheck="false" placeholder='my-agent run "Follow the instructions in {prompt_file}"'>
+        <p class="hint">It runs in the jam folder, without a terminal, with whatever permissions you give it here. The instructions arrive on standard input; write {prompt_file} where your agent needs a file name instead.</p></div>
+    </div>
     <div class="field" style="margin-top:14px"><label for="folder">Folder on this computer</label><input type="text" id="folder" spellcheck="false"></div>
   </section>
 
@@ -116,8 +125,8 @@ dd { margin:0; overflow-wrap:anywhere; }
       <p class="hint">New kinds of content wait until you set their minimum and maximum values.</p></div>
     <div class="switch"><input type="checkbox" id="actions"><label for="actions">Check pull requests on GitHub automatically</label>
       <p class="hint">Uses GitHub Actions: free for public repositories, counted minutes for private ones. When off, you run the checks on this computer.</p></div>
-    <div class="switch"><input type="checkbox" id="claude_review"><label for="claude_review">Add an automatic Claude review</label>
-      <p class="hint">Claude comments on each pull request. Needs the automatic checks above, and a token you add at the end.</p></div>
+    <div class="switch"><input type="checkbox" id="claude_review"><label for="claude_review">Add an automatic AI review</label>
+      <p class="hint">An AI reviews each pull request on GitHub. This part runs on Claude only for now: it needs the automatic checks above, and a Claude token you add at the end. Your own reviews can use any agent.</p></div>
     <div class="row" style="border-top:1px solid var(--line); padding-top:14px">
       <div class="field"><label for="max_open_prs">Open pull requests per person</label><input type="number" id="max_open_prs" min="1"></div>
       <div class="field"><label for="noun">A participant is called a</label><input type="text" id="noun"></div>
@@ -140,8 +149,8 @@ dd { margin:0; overflow-wrap:anywhere; }
         <div id="share"><h2>Send this to your friends</h2>
           <textarea id="message" rows="9" readonly aria-label="Message for friends"></textarea>
           <div class="actions"><button id="copy">Copy message</button></div></div>
-        <div id="tokenHelp" hidden><h2>Finish the Claude review</h2>
-          <p class="hint">Only you can add your token. Run these two commands in a terminal:</p>
+        <div id="tokenHelp" hidden><h2>Finish the automatic review</h2>
+          <p class="hint">The automatic review runs on Claude, and only you can add your token. Run these two commands in a terminal:</p>
           <textarea id="tokenText" rows="2" readonly aria-label="Token commands"></textarea></div>
       </div>
       <pre id="log" tabindex="0" aria-label="Details"></pre></div>
@@ -156,10 +165,10 @@ const token = new URLSearchParams(location.search).get("token");
 const panes = [...document.querySelectorAll("[data-pane]")];
 const CHECKS = ["build_game","github","public","points","balance_strict","actions","claude_review","install_engine","install_tools"];
 const NUMBERS = ["small","medium","large","clean_landing","max_open_prs"];
-const TEXTS = ["name","pitch","folder","repo","noun","engine_version"];
-const LINKS = {git:"git-scm.com", gh:"cli.github.com", python:"python.org/downloads", claude:"claude.com/claude-code"};
+const TEXTS = ["name","pitch","folder","repo","noun","engine_version","agent","agent_command"];
+const LINKS = {git:"git-scm.com", gh:"cli.github.com", python:"python.org/downloads"};
 const WHY = {git:"Keeps the jam's history. Required.", gh:"Creates the repository and invites friends.",
-  python:"Runs the vibejam command that checks pull requests.", claude:"Optional. Builds a first version and reviews pull requests."};
+  python:"Runs the vibejam command that checks pull requests."};
 let status = null, at = 0, creating = false, touched = {};
 
 async function call(path, body) {
@@ -206,6 +215,8 @@ function sync() {
   $("pointsRow").hidden = !$("points").checked;
   $("actions").disabled = !$("github").checked;
   $("claude_review").disabled = !$("github").checked || !$("actions").checked;
+  $("agentRow").hidden = !$("build_game").checked;
+  $("commandRow").hidden = $("agent").value !== "custom";
   if ($("build_game").checked) $("install_engine").checked = true;
   $("install_engine").disabled = $("build_game").checked;
 }
@@ -213,9 +224,9 @@ function summary() {
   const a = answers(), rows = [["Jam", a.name || "(no name yet)"], ["Folder", a.folder],
     ["GitHub", a.github ? `Create ${a.repo.includes("/") ? a.repo : status.login + "/" + a.repo} (${a.public ? "public" : "private"})` : "No repository"]];
   if (a.github) rows.push(["Invite", a.friends.length ? a.friends.join(", ") : "Nobody yet"]);
-  rows.push(["First version", a.build_game ? "Built by Claude from your description" : "Empty scene"],
+  rows.push(["First version", a.build_game ? `Built by ${a.agent === "custom" ? "your agent" : $("agent").selectedOptions[0].text} from your description` : "Empty scene"],
     ["Score", a.points ? `${a.small} / ${a.medium} / ${a.large} points, plus ${a.clean_landing} for no failed check` : "Off"],
-    ["Checks", a.actions ? "On GitHub" + (a.claude_review ? ", with a Claude review" : "") : "On this computer"],
+    ["Checks", a.actions ? "On GitHub" + (a.claude_review ? ", with an AI review (Claude)" : "") : "On this computer"],
     ["Install", [a.install_engine && "Godot " + a.engine_version, a.install_tools && "vibejam command"].filter(Boolean).join(", ") || "Nothing"]);
   $("summary").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", k), el("dd", v)]));
 }
@@ -232,14 +243,17 @@ function mark(errors) {
   if (first) { show(panes.indexOf(first.closest("[data-pane]"))); first.focus(); }
 }
 function drawTools() {
-  const rows = Object.entries(status.tools).map(([key, t]) => {
-    const li = el("li", "", "tool"), box = el("div", t.title); box.append(el("small", WHY[key]));
+  const row = why => ([key, t]) => {
+    const li = el("li", "", "tool"), box = el("div", t.title), text = why ? why[key] : t.note;
+    if (text) box.append(el("small", text));
     li.append(box);
     if (t.ok) li.append(el("span", "Installed", "tag ok"));
     else if (t.can_install) { const b = el("button", "Install"); b.setAttribute("aria-label", "Install " + t.title); b.onclick = () => tool(key); li.append(b); }
-    else li.append(el("span", "Get it at " + LINKS[key], "tag warn"));
+    else li.append(el("span", "Get it at " + (t.site || LINKS[key]), "tag warn"));
     return li;
-  });
+  };
+  const rows = Object.entries(status.tools).map(row(WHY));
+  $("agents").replaceChildren(...Object.entries(status.agents).map(row(null)));
   const li = el("li", "", "tool"), box = el("div", "GitHub login");
   box.append(el("small", status.login ? "Logged in as " + status.login : "Needed to create a repository."));
   li.append(box);
@@ -248,8 +262,9 @@ function drawTools() {
   $("tools").replaceChildren(...rows, li);
   $("next").disabled = !status.tools.git.ok;
   $("loginHint").textContent = status.login ? "Created on your account, " + status.login + "." : "Log in to GitHub on the first step to use this.";
-  $("build_game").disabled = !status.tools.claude.ok;
-  if (!status.tools.claude.ok) $("build_game").checked = false;
+  const chosen = $("agent").value, usable = Object.entries(status.agents).filter(([, a]) => a.ok);
+  $("agent").replaceChildren(...usable.map(([key, a]) => new Option(a.title, key)), new Option("Another agent", "custom"));
+  if ([...$("agent").options].some(o => o.value === chosen)) $("agent").value = chosen;
   $("sourceNote").hidden = !status.source_private;
   $("sourceNote").textContent = `The jam's tools install from github.com/${status.source}, which is private. Friends can use them only after its owner makes it public or gives them read access.`;
 }
@@ -280,7 +295,7 @@ async function follow(log, draw) {
 }
 async function tool(name) {
   $("error").hidden = true;
-  document.querySelectorAll("#tools button").forEach(b => b.disabled = true);
+  document.querySelectorAll("#tools button, #agents button").forEach(b => b.disabled = true);
   $("next").disabled = true;
   try {
     await call("/api/tool", {name});

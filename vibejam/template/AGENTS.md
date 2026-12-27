@@ -21,7 +21,7 @@ vibejam check            # before every push: the PR gates on your branch, then 
 - Keep scripts statically typed and under the line caps in `[scope.max_lines]`.
 
 ## PR rules
-Every PR into `@@MAIN@@` is judged by the deterministic gates, the verification ladder, and the owner-run `/inspect-pr` skill. The owner runs the same gates and ladder you run with `vibejam check`, and records the result on your PR. @@POINTS_RULE@@
+Every PR into `@@MAIN@@` is judged by the deterministic gates, the verification ladder, and the owner-run `inspect-pr` skill. The owner runs the same gates and ladder you run with `vibejam check`, and records the result on your PR. @@POINTS_RULE@@
 - **Bundle or split as you like.** A PR may hold several ideas if its description lists each one. One failing idea holds up the whole PR.
 - **Up to @@MAX_PRS@@ open PRs per @@NOUN@@.** One more is closed automatically. Branch in this repo (no forks), target `@@MAIN@@`.
 - **Everything must pass:** `vibejam check`, including the balance budget.

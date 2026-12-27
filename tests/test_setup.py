@@ -15,7 +15,7 @@ from vibejam.config import load
 def test_scaffold_has_no_leftover_placeholders_or_names(jam):
     names = {p.relative_to(jam.root).as_posix() for p in jam.root.rglob("*") if p.is_file() and ".git/" not in p.as_posix()}
     assert not any(n.startswith(".github/") for n in names)  # Actions are an opt-in
-    for needed in (".claude/skills/inspect-pr/SKILL.md", ".gitignore",
+    for needed in (".agents/skills/inspect-pr/SKILL.md", ".claude/skills/inspect-pr/SKILL.md", "GEMINI.md", ".gitignore",
                    "core/contracts/jam_slice.gd", "slices/starter/hello/slice.gd", "BOARD.md", "requirements-jam.txt"):
         assert needed in names
     for rel in names:
@@ -24,6 +24,21 @@ def test_scaffold_has_no_leftover_placeholders_or_names(jam):
     assert b"\r\n" in (jam.root / "launcher.bat").read_bytes()
     assert b"\r\n" not in (jam.root / "launcher.sh").read_bytes()
     assert "* @host" in (jam.root / "CODEOWNERS").read_text(encoding="utf-8")
+
+
+def test_every_agent_finds_the_same_inspector(jam):
+    whole, pointer = ((jam.root / d / "skills/inspect-pr/SKILL.md").read_text(encoding="utf-8")
+                      for d in (".agents", ".claude"))
+    assert whole.split("---")[1] == pointer.split("---")[1] and ".agents/skills/inspect-pr/SKILL.md" in pointer
+    for name in ("CLAUDE.md", "GEMINI.md"):
+        assert (jam.root / name).read_text(encoding="utf-8").strip() == "@AGENTS.md"
+
+
+def test_agent_files_are_protected_in_older_jams_too(jam):
+    path = jam.root / "vibejam.toml"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text("\n".join(ln for ln in lines if ".agents/**" not in ln), encoding="utf-8")
+    assert {".agents/**", ".codex/**", ".gemini/**", "GEMINI.md"} <= set(load(jam.root).protected)
 
 
 def test_new_refuses_a_folder_with_files(tmp_path):

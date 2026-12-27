@@ -221,7 +221,7 @@ def render(cfg: Config, pr: int, head: str, review: dict | None, ladder: str, lo
             lines += [clean(review["landed"]), ""]
             if cfg.points_enabled:
                 lines += [*suggest(cfg, review["ideas"]), ""]
-        lines.append(f"Not merged. @{cfg.owner} decides: `/inspect-pr {pr}` confirms this and merges it.")
+        lines.append(f"Not merged. @{cfg.owner} decides: ask your AI agent to `inspect PR {pr}`, which confirms this and merges it.")
     lines += ["", f"[Automatic inspection]({run_url})"]
     return verdict, "\n".join(lines) + "\n"
 

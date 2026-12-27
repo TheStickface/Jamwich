@@ -6,7 +6,8 @@ Run a vibecode game jam with friends. Everyone, with their AI agent, adds isolat
 - **Deterministic PR gates.** Owner-only paths, no executables or archives, no process spawning, networking or machine-identity calls, a per-person open PR limit, and approval for new packages.
 - **A verification ladder.** Scope lint, project check, parse gate, smoke test, and a balance budget checked against what the running game actually registered.
 - **Runs on your computer.** Nothing needs a CI service: participants run `vibejam check` before they push, and the owner runs `vibejam inspect` to check open PRs and record the result on GitHub. GitHub Actions workflows are an opt-in.
-- **An AI inspector.** An `/inspect-pr` skill the owner uses to review and land PRs, plus an optional read-only Claude review in Actions.
+- **An AI inspector.** An `inspect-pr` skill the owner's own AI agent follows to review and land PRs, plus an optional read-only review in Actions.
+- **Any AI agent.** Rules live in `AGENTS.md` and skills in `.agents/skills/`, which Codex, Gemini CLI, OpenCode and others read; Claude Code and Gemini CLI get small files that point there.
 - **A points board and live leaderboard**, which can be switched off.
 
 Godot 4 is the first supported engine. The jam machinery is engine-neutral; engine checks live in an adapter.
@@ -17,11 +18,11 @@ Godot 4 is the first supported engine. The jam machinery is engine-neutral; engi
 
 Start `VibeJam` (one file, no Python needed to open it), or run `vibejam ui` if you have the command installed. It opens a guided page in your browser that:
 
-1. checks for Git, the GitHub CLI, Python and Claude Code, installs what is missing where it can (winget on Windows, Homebrew on macOS), and logs you in to GitHub;
+1. checks for Git, the GitHub CLI, Python and AI agents, installs what is missing where it can (winget on Windows, Homebrew on macOS), and logs you in to GitHub;
 2. takes the jam's name, a description of the game, your friends' GitHub logins, and the settings for points, limits and checks;
 3. creates the jam: files, Godot, first commit, GitHub repo, pull request rules and invitations.
 
-You can have Claude Code build a first playable version from your description. It can only read and edit files in the jam folder, its changes to the jam's rules are undone, and the result is committed only if it passes the ladder in Godot. If a step fails, fix the cause and retry from that step.
+You can have an AI agent build a first playable version from your description: Claude Code, Codex, Gemini CLI, or any other through its own command. Its changes to the jam's rules and git history are undone, and the result is committed only if it passes the ladder in Godot. The three built-in agents are started in a mode that limits them: Claude Code and Gemini CLI can edit files but not run commands, and Codex runs in its workspace sandbox without network access. An agent you start with your own command has whatever permissions that command gives it. If a step fails, fix the cause and retry from that step.
 
 The page is served to this computer only and stops when you close the app's window.
 
@@ -79,7 +80,7 @@ core/                         the shared game; contracts/jam_slice.gd and autolo
 slices/<handle>/<idea>/       one folder per idea; slice.gd extends JamSlice
 tests/                        smoke_test.gd, dump_registry.gd, and any *_test.gd
 .github/workflows/            only with Actions switched on: PR gates, unattended inspector, leaderboard
-.claude/skills/inspect-pr/    the owner's landing procedure
+.agents/skills/inspect-pr/    the owner's landing procedure
 ```
 
 A slice registers content by kind, and the owner caps every numeric field in `vibejam.toml`:
@@ -105,11 +106,11 @@ By default everything runs locally and costs nothing:
 1. A participant commits and runs `vibejam check`: the gates on their branch, then the ladder.
 2. The owner runs `vibejam inspect --all` from an up-to-date main checkout. The gates read each PR as data, using the config and tooling from main, so a PR cannot change the rules it is judged by. The result is recorded as the `gates` commit status, which branch protection can require, and failures get a "Jam check" comment.
 3. `vibejam inspect --all --ladder` also runs each passing PR's code through the ladder, in a throwaway merge worktree on the owner's computer. The gates block process spawning, networking and native extensions before any PR code runs, but read the diff of a PR you do not trust first.
-4. The owner lands PRs with `/inspect-pr`, which awards points and republishes the leaderboard.
+4. The owner lands PRs by asking their AI agent to "inspect PR 12" (`/inspect-pr 12` in Claude Code, `$inspect-pr 12` in Codex), which awards points and republishes the leaderboard.
 
 ### Optional: GitHub Actions
 
-`vibejam init --actions` adds three workflows that do steps 2 and 3 on every push, plus the leaderboard. They are free on public repos; private repos spend Actions minutes. The workflows use `pull_request_target`, so the workflow files, the config and the tooling always come from the main branch. The only job that runs PR code is the ladder, which holds no secrets and drops the repository token first. The unattended inspector posts a PASS, FAIL or INCOMPLETE comment and never approves, merges or awards points. `vibejam init --actions --claude-review` adds a read-only Claude review to it; store your token as the command explains.
+`vibejam init --actions` adds three workflows that do steps 2 and 3 on every push, plus the leaderboard. They are free on public repos; private repos spend Actions minutes. The workflows use `pull_request_target`, so the workflow files, the config and the tooling always come from the main branch. The only job that runs PR code is the ladder, which holds no secrets and drops the repository token first. The unattended inspector posts a PASS, FAIL or INCOMPLETE comment and never approves, merges or awards points. `vibejam init --actions --claude-review` adds a read-only AI review to it, which runs on Claude only for now; store your token as the command explains.
 
 ## Limits in this version
 

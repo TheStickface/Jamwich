@@ -9,6 +9,9 @@ from pathlib import Path
 from typing import Any
 
 CONFIG_NAME = "vibejam.toml"
+# Files that steer AI agents. Always owner-only, also in jams made before an agent was supported.
+AGENT_FILES = [".agents/**", ".claude/**", ".codex/**", ".gemini/**", ".opencode/**", ".cursor/**", "opencode.json*",
+               "AGENTS.md", "CLAUDE.md", "GEMINI.md"]
 TIERS = ("small", "medium", "large")
 
 
@@ -163,7 +166,7 @@ def parse(data: dict[str, Any], root: Path) -> Config:
         participants=dict(participants),
         max_open_prs=int(limits.get("max_open_prs", 3)),
         max_changed_lines_warn=int(limits.get("max_changed_lines_warn", 3000)),
-        protected=_strings(paths.get("protected", []), "paths.protected"),
+        protected=list(dict.fromkeys([*_strings(paths.get("protected", []), "paths.protected"), *AGENT_FILES])),
         protected_existing=_strings(paths.get("protected_existing", []), "paths.protected_existing"),
         dependency=_strings(paths.get("dependency", []), "paths.dependency"),
         forbidden_suffixes=_strings(paths.get("forbidden_suffixes", []), "paths.forbidden_suffixes"),

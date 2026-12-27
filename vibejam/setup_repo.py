@@ -106,7 +106,7 @@ def cmd_init(cfg: Config, args: argparse.Namespace) -> int:
     review = cfg.claude_review if args.claude_review is None else args.claude_review
     actions = cfg.actions if args.actions is None else args.actions
     if review and not actions:
-        raise SystemExit("The automatic Claude review runs in GitHub Actions: add --actions, or leave the review off.")
+        raise SystemExit("The automatic AI review runs in GitHub Actions: add --actions, or leave the review off.")
     if not owner:
         raise SystemExit("The owner's GitHub login is needed: pass --owner, or log in with `gh auth login`.")
 
@@ -121,7 +121,7 @@ def cmd_init(cfg: Config, args: argparse.Namespace) -> int:
 
     print(f"{name}: owner @{owner}, repository {repo or '(not set)'}, {noun}s, Godot {version}, "
           f"checks run {'in GitHub Actions' if actions else 'on your computer'}"
-          f"{', Claude review on' if review else ''}")
+          f"{', automatic review by Claude on' if review else ''}")
     if args.dry_run:
         print(f"\nDry run: {CONFIG_NAME} and the generated files would be rewritten. Nothing was changed.")
         cfg = _preview(cfg, text)
@@ -147,7 +147,7 @@ def cmd_init(cfg: Config, args: argparse.Namespace) -> int:
             print(f"\n{failed} step(s) failed. If the branch is not on GitHub yet, push it and run `vibejam init` "
                   "again. `vibejam doctor` shows what is still missing.")
     if review:
-        print("\nThe Claude review needs your token, which only you can add. Run `claude setup-token`, then:\n"
+        print("\nThe automatic review runs on Claude and needs your token, which only you can add. Run `claude setup-token`, then:\n"
               f"    gh secret set CLAUDE_CODE_OAUTH_TOKEN --env inspector --repo {repo or 'OWNER/REPO'}")
     if not args.dry_run:
         print(f"\nNext: describe the game in README.md, commit and push to {cfg.main_branch}, "
@@ -275,7 +275,8 @@ def add_parsers(sub: argparse._SubParsersAction) -> None:
     init.add_argument("--engine-version", default="")
     init.add_argument("--actions", action=argparse.BooleanOptionalAction, default=None,
                       help="check every PR automatically with GitHub Actions (uses Actions minutes on private repos)")
-    init.add_argument("--claude-review", action=argparse.BooleanOptionalAction, default=None)
+    init.add_argument("--claude-review", action=argparse.BooleanOptionalAction, default=None,
+                      help="add an automatic AI review, by Claude, to the Actions inspector")
     init.add_argument("--keep-readme", action="store_true", help="do not rewrite README.md")
     init.add_argument("--skip-github", action="store_true", help="only write files")
     init.add_argument("--dry-run", action="store_true", help="show what would happen and change nothing")

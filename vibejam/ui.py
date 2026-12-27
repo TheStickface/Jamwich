@@ -23,15 +23,16 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from . import SOURCE_REPO, __version__
+from .agents import AGENTS
 from .setup_repo import gh_text
 from .wizard import Creation, Job, JobStep, Options, find_python, problems, refresh_path, stream
 
 PAGE = Path(__file__).with_name("ui.html")
 MAX_BODY = 200_000
 DEVICE_PAGE = "https://github.com/login/device"
-WINGET = {"git": "Git.Git", "gh": "GitHub.cli", "python": "Python.Python.3.12", "claude": "Anthropic.ClaudeCode"}
-BREW = {"git": "git", "gh": "gh", "python": "python@3.12"}
-TITLES = {"git": "Git", "gh": "GitHub CLI", "python": "Python", "claude": "Claude Code"}
+WINGET = {"git": "Git.Git", "gh": "GitHub.cli", "python": "Python.Python.3.12"}
+BREW = {"git": ("git",), "gh": ("gh",), "python": ("python@3.12",)}
+TITLES = {"git": "Git", "gh": "GitHub CLI", "python": "Python"}
 
 
 class Refused(Exception):
@@ -43,12 +44,15 @@ class Refused(Exception):
 
 
 def installer(tool: str) -> list[str] | None:
-    if os.name == "nt" and shutil.which("winget"):
-        return ["winget", "install", "--id", WINGET[tool], "-e", "--source", "winget", "--disable-interactivity",
+    agent = AGENTS.get(tool)
+    winget, brew = (agent.winget, agent.brew) if agent else (WINGET[tool], BREW[tool])
+    if os.name == "nt" and winget and shutil.which("winget"):
+        return ["winget", "install", "--id", winget, "-e", "--source", "winget", "--disable-interactivity",
                 "--accept-source-agreements", "--accept-package-agreements"]
-    if sys.platform == "darwin" and tool in BREW and shutil.which("brew"):
-        return ["brew", "install", BREW[tool]]
-    return None
+    if sys.platform == "darwin" and brew and shutil.which("brew"):
+        return ["brew", "install", *brew]
+    npm = shutil.which("npm")
+    return [npm, "install", "-g", agent.npm] if agent and npm else None
 
 
 def log_in() -> None:
@@ -77,12 +81,13 @@ class App:
     def status(self) -> dict[str, Any]:
         refresh_path()
         login = gh_text("api", "user", "--jq", ".login")
-        found = {"git": bool(shutil.which("git")), "gh": bool(shutil.which("gh")), "python": bool(find_python()),
-                 "claude": bool(shutil.which("claude"))}
+        found = {"git": bool(shutil.which("git")), "gh": bool(shutil.which("gh")), "python": bool(find_python())}
         return {
             "version": __version__, "login": login,
             "tools": {name: {"title": TITLES[name], "ok": ok, "can_install": bool(installer(name))}
                       for name, ok in found.items()},
+            "agents": {key: {"title": a.title, "ok": bool(shutil.which(a.exe)), "can_install": bool(installer(key)),
+                             "site": a.site, "note": a.note} for key, a in AGENTS.items()},
             "home": str(Path.home() / "VibeJams"), "sep": os.sep, "defaults": asdict(Options()),
             "source": SOURCE_REPO,
             "source_private": bool(login) and gh_text("api", f"repos/{SOURCE_REPO}", "--jq", ".private") != "false",
@@ -111,10 +116,10 @@ class App:
         name = body.get("name")
         if name == "login":
             return self.begin(Job("tool", [JobStep("Log in to GitHub", log_in)]))
-        argv = installer(name) if name in TITLES else None
+        argv = installer(name) if name in TITLES or name in AGENTS else None
         if not argv:
             raise Refused("This cannot be installed from here.")
-        return self.begin(Job("tool", [JobStep(f"Install {TITLES[name]}", partial(stream, argv))]))
+        return self.begin(Job("tool", [JobStep(f"Install {TITLES.get(name) or AGENTS[name].title}", partial(stream, argv))]))
 
     def open(self, body: dict[str, Any]) -> dict[str, Any]:
         """Open the finished jam's folder, game or editor. The path comes from the job, never from the page."""

@@ -12,8 +12,8 @@ from .util import matches
 TEMPLATE = Path(__file__).parent / "template"
 PLACEHOLDER = re.compile(r"@@([A-Z_]+)@@")
 # Files that are generated from vibejam.toml and safe to write again. Game files are never rewritten.
-GENERATED = ["AGENTS.md", "CLAUDE.md", "CODEOWNERS", "requirements-jam.txt", "slices/README.md",
-             ".claude/skills/inspect-pr/SKILL.md", ".github/workflows/*.yml"]
+GENERATED = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "CODEOWNERS", "requirements-jam.txt", "slices/README.md",
+             ".agents/skills/inspect-pr/SKILL.md", ".claude/skills/inspect-pr/SKILL.md", ".github/workflows/*.yml"]
 README = "README.md"
 OWNER_NOTE = re.compile(r"(?m)^\*Owner: describe the game here .*\*$")
 WORKFLOWS = ".github/workflows/*.yml"
