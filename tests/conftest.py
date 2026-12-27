@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from jamwitch import scaffold
-from jamwitch.config import CONFIG_NAME, load, set_value
+from jamwich import scaffold
+from jamwich.config import CONFIG_NAME, load, set_value
 
 
 def git(root: Path, *args: str) -> str:

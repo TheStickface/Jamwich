@@ -1,0 +1,45 @@
+name: Leaderboard
+
+# Redraws the leaderboard on every push to the main branch and every push to an open PR.
+# pull_request_target always runs main's copy of this file and tooling; PR code is never checked out.
+on:
+  push:
+    branches: [@@MAIN@@]
+  pull_request_target:
+    types: [opened, reopened, synchronize, closed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: leaderboard
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: @@MAIN@@
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the jam tooling
+        run: pip install -r requirements-jam.txt
+      - name: Draw leaderboard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: jamwich leaderboard --repo "$GITHUB_REPOSITORY" --out "$RUNNER_TEMP/leaderboard.svg"
+      # One parentless commit, replaced each time. It goes to its own branch because main is protected
+      # and any new commit there would make every open PR out of date.
+      - name: Publish to the leaderboard branch
+        run: |
+          set -euo pipefail
+          blob=$(git hash-object -w "$RUNNER_TEMP/leaderboard.svg")
+          tree=$(printf '100644 blob %s\tleaderboard.svg\n' "$blob" | git mktree)
+          commit=$(git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit-tree "$tree" -m "Update leaderboard")
+          git push --force origin "$commit:refs/heads/leaderboard"

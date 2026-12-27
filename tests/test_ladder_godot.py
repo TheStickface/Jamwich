@@ -1,11 +1,11 @@
-"""Runs the real engine. Skipped unless Godot is installed (jamwitch provision) or JAMWITCH_GODOT is set."""
+"""Runs the real engine. Skipped unless Godot is installed (jamwich provision) or JAMWICH_GODOT is set."""
 
 from __future__ import annotations
 
 import pytest
 
-from jamwitch import ladder, scaffold
-from jamwitch.adapters.godot import provision
+from jamwich import ladder, scaffold
+from jamwich.adapters.godot import provision
 
 from conftest import Jam
 

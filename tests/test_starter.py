@@ -7,10 +7,10 @@ import tomllib
 
 import pytest
 
-from jamwitch import cli, scaffold, wizard
-from jamwitch.adapters.godot import project_check
-from jamwitch.config import CONFIG_NAME, ConfigError, load, set_value
-from jamwitch.wizard import Creation, Options, problems
+from jamwich import cli, scaffold, wizard
+from jamwich.adapters.godot import project_check
+from jamwich.config import CONFIG_NAME, ConfigError, load, set_value
+from jamwich.wizard import Creation, Options, problems
 
 STARTER_DIR = scaffold.STARTER_ROOT / "arena"
 
