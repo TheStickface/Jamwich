@@ -1,11 +1,11 @@
-# VibeJam-Core
+# Jamwich
 
-Run a vibecode game jam with friends. Everyone, with their AI agent, adds isolated **slices** to one shared game through parallel pull requests. VibeJam-Core supplies the rules and the machinery that keep that fair and conflict-free:
+Run a vibecode game jam with friends. Everyone, with their AI agent, adds isolated **slices** to one shared game through parallel pull requests. Jamwich supplies the rules and the machinery that keep that fair and conflict-free:
 
 - **A slice contract.** Each participant works in `slices/<handle>/<idea>/`. The game discovers slices by folder, so nobody edits shared code to add content.
 - **Deterministic PR gates.** Owner-only paths, no executables or archives, no process spawning, networking or machine-identity calls, a per-person open PR limit, and approval for new packages.
 - **A verification ladder.** Scope lint, project check, parse gate, smoke test, and a balance budget checked against what the running game actually registered.
-- **Runs on your computer.** Nothing needs a CI service: participants run `vibejam check` before they push, and the owner runs `vibejam inspect` to check open PRs and record the result on GitHub. GitHub Actions workflows are an opt-in.
+- **Runs on your computer.** Nothing needs a CI service: participants run `jamwich check` before they push, and the owner runs `jamwich inspect` to check open PRs and record the result on GitHub. GitHub Actions workflows are an opt-in.
 - **An AI inspector.** An `inspect-pr` skill the owner's own AI agent follows to review and land PRs, plus an optional read-only review in Actions.
 - **Any AI agent.** Rules live in `AGENTS.md` and skills in `.agents/skills/`, which Codex, Gemini CLI, OpenCode and others read; Claude Code and Gemini CLI get small files that point there.
 - **A points board and live leaderboard**, which can be switched off.
@@ -16,13 +16,13 @@ Godot 4 is the first supported engine. The jam machinery is engine-neutral; engi
 
 ### With the app
 
-Start `VibeJam` (one file, no Python needed to open it), or run `vibejam ui` if you have the command installed. It opens a guided page in your browser that:
+Start `Jamwich` (one file, no Python needed to open it), or run `jamwich ui` if you have the command installed. It opens a guided page in your browser that:
 
 1. checks for Git, the GitHub CLI, Python and AI agents, installs what is missing where it can (winget on Windows, Homebrew on macOS), and logs you in to GitHub;
-2. takes the jam's name, a description of the game, your friends' GitHub logins, and the settings for points, limits and checks;
+2. takes the jam's name, a description of the game, the starter it begins with, your friends' GitHub logins, and the settings for points, limits and checks;
 3. creates the jam: files, Godot, first commit, GitHub repo, pull request rules and invitations.
 
-You can have an AI agent build a first playable version from your description: Claude Code, Codex, Gemini CLI, or any other through its own command. Its changes to the jam's rules and git history are undone, and the result is committed only if it passes the ladder in Godot. The three built-in agents are started in a mode that limits them: Claude Code and Gemini CLI can edit files but not run commands, and Codex runs in its workspace sandbox without network access. An agent you start with your own command has whatever permissions that command gives it. If a step fails, fix the cause and retry from that step.
+You can have an AI agent build the first version from your description: it reshapes the arena starter, or writes a small base game in a blank project. Use Claude Code, Codex, Gemini CLI, or any other through its own command. Its changes to the jam's rules and git history are undone, and the result is committed only if it passes the ladder in Godot. The three built-in agents are started in a mode that limits them: Claude Code and Gemini CLI can edit files but not run commands, and Codex runs in its workspace sandbox without network access. An agent you start with your own command has whatever permissions that command gives it. If a step fails, fix the cause and retry from that step.
 
 The page is served to this computer only and stops when you close the app's window.
 
@@ -40,41 +40,50 @@ The app is not code-signed, so Windows or macOS may warn before opening a copy t
 You need Python 3.11+, git, and the [GitHub CLI](https://cli.github.com) logged in.
 
 ```bash
-pip install "vibejam-core @ git+https://github.com/TheStickface/VibeJam-Core@v0.1.0"
-vibejam new my-jam --name "My Jam"
+pip install "jamwich @ git+https://github.com/TheStickface/Jamwich@v0.1.0"
+jamwich new my-jam --name "My Jam"
 cd my-jam
 git init -b main
 gh repo create my-jam --private --source . --push
-vibejam init        # configures the jam and protects main
-vibejam invite <friend's GitHub login>
+jamwich init        # configures the jam and protects main
+jamwich invite <friend's GitHub login>
 ```
 
-`vibejam init --dry-run` shows every change first. Then describe your game in the jam's `README.md`, commit, and push. Participants read that page and `AGENTS.md`, and so do their agents.
+`jamwich init --dry-run` shows every change first. Then describe your game in the jam's `README.md`, commit, and push. Participants read that page and `AGENTS.md`, and so do their agents.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `vibejam ui` | Create a jam step by step in the browser |
-| `vibejam new <folder>` | Create a jam from the template |
-| `vibejam init` | Write `vibejam.toml`, regenerate the docs and workflows, and set up the GitHub repo |
-| `vibejam invite <login>` | Add a participant to the roster and invite them to the repo |
-| `vibejam doctor` | Report what is still missing from the setup |
-| `vibejam provision` | Install the pinned engine build, checked against its published SHA-512 |
-| `vibejam play`, `vibejam editor` | Run the game, or open it in the engine's editor |
-| `vibejam check` | For participants, before pushing: the PR gates on your branch, then the ladder |
-| `vibejam inspect --all [--ladder]` | For the owner: check open PRs, set the `gates` status and comment on failures |
-| `vibejam ladder [--root PATH]` | Run every verification step; ends in `LADDER OK` or `LADDER FAIL` |
-| `vibejam gates diff --base A --head B --author LOGIN` | Run the PR gates on two local refs |
-| `vibejam gates pr --pr N` | Run the PR gates on a GitHub PR |
-| `vibejam board award/render/audit` | Award points for a merged PR and rebuild `BOARD.md` |
-| `vibejam leaderboard --publish` | Draw the leaderboard image and push it to the `leaderboard` branch |
-| `vibejam render` | Rewrite the generated files after editing `vibejam.toml` |
+| `jamwich ui` | Create a jam step by step in the browser |
+| `jamwich new <folder> [--starter arena\|blank]` | Create a jam from the template |
+| `jamwich init` | Write `jamwich.toml`, regenerate the docs and workflows, and set up the GitHub repo |
+| `jamwich invite <login>` | Add a participant to the roster and invite them to the repo |
+| `jamwich doctor` | Report what is still missing from the setup |
+| `jamwich provision` | Install the pinned engine build, checked against its published SHA-512 |
+| `jamwich play`, `jamwich editor` | Run the game, or open it in the engine's editor |
+| `jamwich check` | For participants, before pushing: the PR gates on your branch, then the ladder |
+| `jamwich inspect --all [--ladder]` | For the owner: check open PRs, set the `gates` status and comment on failures |
+| `jamwich ladder [--root PATH]` | Run every verification step; ends in `LADDER OK` or `LADDER FAIL` |
+| `jamwich gates diff --base A --head B --author LOGIN` | Run the PR gates on two local refs |
+| `jamwich gates pr --pr N` | Run the PR gates on a GitHub PR |
+| `jamwich board award/render/audit` | Award points for a merged PR and rebuild `BOARD.md` |
+| `jamwich leaderboard --publish` | Draw the leaderboard image and push it to the `leaderboard` branch |
+| `jamwich render` | Rewrite the generated files after editing `jamwich.toml` |
+
+## Starters
+
+A new jam starts as one of these (`jamwich new --starter`, or "Start from" in the app):
+
+- **`arena`** (default): a working top-down survivors game with heroes, weapons, relics, enemies, bosses and ten waves. Slices add to it, including custom weapons, and listen to its events. Art and sound are from the CC0 Ninja Adventure pack (about 3 MB).
+- **`blank`**: no game. The main scene lists what the slices registered, for you to build on.
+
+The choice is recorded as `[jam] starter` in `jamwich.toml`, so regenerated docs match it.
 
 ## How a jam repo is laid out
 
 ```text
-vibejam.toml                  the jam: owner, roster, limits, protected paths, points, balance caps
+jamwich.toml                  the jam: owner, roster, limits, protected paths, points, balance caps
 AGENTS.md, README.md          rules and game description that people and agents read
 core/                         the shared game; contracts/jam_slice.gd and autoloads/jam_registry.gd
 slices/<handle>/<idea>/       one folder per idea; slice.gd extends JamSlice
@@ -83,7 +92,7 @@ tests/                        smoke_test.gd, dump_registry.gd, and any *_test.gd
 .agents/skills/inspect-pr/    the owner's landing procedure
 ```
 
-A slice registers content by kind, and the owner caps every numeric field in `vibejam.toml`:
+A slice registers content by kind, and the owner caps every numeric field in `jamwich.toml`:
 
 ```gdscript
 extends JamSlice
@@ -103,14 +112,14 @@ cooldown = { min = 0.2, max = 10 }
 
 By default everything runs locally and costs nothing:
 
-1. A participant commits and runs `vibejam check`: the gates on their branch, then the ladder.
-2. The owner runs `vibejam inspect --all` from an up-to-date main checkout. The gates read each PR as data, using the config and tooling from main, so a PR cannot change the rules it is judged by. The result is recorded as the `gates` commit status, which branch protection can require, and failures get a "Jam check" comment.
-3. `vibejam inspect --all --ladder` also runs each passing PR's code through the ladder, in a throwaway merge worktree on the owner's computer. The gates block process spawning, networking and native extensions before any PR code runs, but read the diff of a PR you do not trust first.
+1. A participant commits and runs `jamwich check`: the gates on their branch, then the ladder.
+2. The owner runs `jamwich inspect --all` from an up-to-date main checkout. The gates read each PR as data, using the config and tooling from main, so a PR cannot change the rules it is judged by. The result is recorded as the `gates` commit status, which branch protection can require, and failures get a "Jam check" comment.
+3. `jamwich inspect --all --ladder` also runs each passing PR's code through the ladder, in a throwaway merge worktree on the owner's computer. The gates block process spawning, networking and native extensions before any PR code runs, but read the diff of a PR you do not trust first.
 4. The owner lands PRs by asking their AI agent to "inspect PR 12" (`/inspect-pr 12` in Claude Code, `$inspect-pr 12` in Codex), which awards points and republishes the leaderboard.
 
 ### Optional: GitHub Actions
 
-`vibejam init --actions` adds three workflows that do steps 2 and 3 on every push, plus the leaderboard. They are free on public repos; private repos spend Actions minutes. The workflows use `pull_request_target`, so the workflow files, the config and the tooling always come from the main branch. The only job that runs PR code is the ladder, which holds no secrets and drops the repository token first. The unattended inspector posts a PASS, FAIL or INCOMPLETE comment and never approves, merges or awards points. `vibejam init --actions --claude-review` adds a read-only AI review to it, which runs on Claude only for now; store your token as the command explains.
+`jamwich init --actions` adds three workflows that do steps 2 and 3 on every push, plus the leaderboard. They are free on public repos; private repos spend Actions minutes. The workflows use `pull_request_target`, so the workflow files, the config and the tooling always come from the main branch. The only job that runs PR code is the ladder, which holds no secrets and drops the repository token first. The unattended inspector posts a PASS, FAIL or INCOMPLETE comment and never approves, merges or awards points. `jamwich init --actions --claude-review` adds a read-only AI review to it, which runs on Claude only for now; store your token as the command explains.
 
 ## Limits in this version
 
@@ -119,7 +128,7 @@ By default everything runs locally and costs nothing:
 - The live leaderboard image is served from a branch of the jam repo, so it shows in the README only for public repos.
 - Branch protection on a private repo needs a paid GitHub plan. Without it, GitHub does not stop anyone with write access from pushing to main.
 - A jam repo installs this tooling from this repository, so participants need read access to it while it is private.
-- The template ships no game: the main scene lists what the slices registered. The owner builds or describes the game first.
+- The only game starter is the 2D arena. For any other kind of game, start blank and build or describe it first.
 
 ## Development
 
@@ -128,6 +137,6 @@ pip install -e ".[dev]"
 pytest
 ```
 
-Tests that run the real engine are skipped unless Godot is installed (`vibejam provision`) or `VIBEJAM_GODOT` points to a Godot binary.
+Tests that run the real engine are skipped unless Godot is installed (`jamwich provision`) or `JAMWICH_GODOT` points to a Godot binary.
 
 MIT licensed.

@@ -7,9 +7,9 @@ import zipfile
 
 import pytest
 
-from vibejam import cli, scaffold
-from vibejam.adapters.godot import project_check, provision
-from vibejam.config import load
+from jamwich import cli, scaffold
+from jamwich.adapters.godot import project_check, provision
+from jamwich.config import load
 
 
 def test_scaffold_has_no_leftover_placeholders_or_names(jam):
@@ -35,7 +35,7 @@ def test_every_agent_finds_the_same_inspector(jam):
 
 
 def test_agent_files_are_protected_in_older_jams_too(jam):
-    path = jam.root / "vibejam.toml"
+    path = jam.root / "jamwich.toml"
     lines = path.read_text(encoding="utf-8").splitlines()
     path.write_text("\n".join(ln for ln in lines if ".agents/**" not in ln), encoding="utf-8")
     assert {".agents/**", ".codex/**", ".gemini/**", "GEMINI.md"} <= set(load(jam.root).protected)
@@ -112,7 +112,7 @@ def test_invite_adds_participant(jam, capsys):
 
 
 def test_points_can_be_switched_off(jam, capsys):
-    path = jam.root / "vibejam.toml"
+    path = jam.root / "jamwich.toml"
     path.write_text(path.read_text(encoding="utf-8").replace("enabled = true", "enabled = false"), encoding="utf-8")
     assert in_jam(jam, "render") == 0
     assert "earns the author points" not in (jam.root / "AGENTS.md").read_text(encoding="utf-8")

@@ -2,7 +2,14 @@
 
 ## Unreleased
 
-`vibejam ui`: a guided page that creates a whole jam, from the settings to the GitHub repo and invitations,
+Renamed from VibeJam-Core to Jamwich: the package and command are `jamwich`, a jam's settings file is
+`jamwich.toml`, Godot installs go in `~/.jamwich`, and the environment variables start with `JAMWICH_`.
+
+Starters: a new jam now begins as a working top-down survivors arena that slices extend with heroes, weapons
+(including custom ones), relics, enemies and bosses, and whose events they can listen to. `jamwich new
+--starter blank` gives the old empty project. The registry can load a game's own content before the slices.
+
+`jamwich ui`: a guided page that creates a whole jam, from the settings to the GitHub repo and invitations,
 with an optional first build by an AI agent (Claude Code, Codex, Gemini CLI or a custom command).
 `scripts/build_app.py` packages it as one runnable file.
 

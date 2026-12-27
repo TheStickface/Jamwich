@@ -8,9 +8,9 @@ import threading
 
 import pytest
 
-from vibejam import agents, cli, ui, wizard
-from vibejam.config import load, set_value
-from vibejam.wizard import Creation, Job, JobStep, Options, StepWarning, problems
+from jamwich import agents, cli, ui, wizard
+from jamwich.config import load, set_value
+from jamwich.wizard import Creation, Job, JobStep, Options, StepWarning, problems
 
 
 def options(tmp_path, **changes) -> Options:
@@ -113,7 +113,7 @@ def test_first_build_is_repaired_checked_and_cannot_touch_the_rules(tmp_path, mo
 
     def agent(root, prompt):
         prompts.append(prompt)
-        toml = root / "vibejam.toml"
+        toml = root / "jamwich.toml"
         original = toml.read_text(encoding="utf-8")
         if len(prompts) == 1:
             (root / "AGENTS.md").write_text("anything goes")
@@ -189,7 +189,7 @@ def served(monkeypatch):
     def call(method, path, body=None, token=app.token, host=f"127.0.0.1:{port}"):
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
         conn.request(method, path, json.dumps(body) if body is not None else None,
-                     {"Host": host, "X-VibeJam-Token": token})
+                     {"Host": host, "X-Jamwich-Token": token})
         rsp = conn.getresponse()
         return rsp.status, rsp.read().decode("utf-8")
     yield app, call
@@ -216,7 +216,7 @@ def test_server_creates_a_jam_and_reports_field_errors(served, tmp_path):
     assert call("POST", "/api/create", body)[0] == 200
     app.job.thread.join(60)
     shot = json.loads(call("GET", "/api/job?since=1")[1])
-    assert shot["finished"] and (tmp_path / "x" / "vibejam.toml").is_file()
+    assert shot["finished"] and (tmp_path / "x" / "jamwich.toml").is_file()
 
 
 def test_page_covers_every_option():
@@ -228,6 +228,6 @@ def test_page_covers_every_option():
 def test_packaged_app_without_arguments_opens_the_ui(monkeypatch):
     seen = []
     monkeypatch.setattr(ui, "cmd_ui", lambda args: seen.append(args) or 0)
-    monkeypatch.setattr(cli.sys, "argv", ["VibeJam.exe"])
+    monkeypatch.setattr(cli.sys, "argv", ["Jamwich.exe"])
     monkeypatch.setattr(cli.sys, "frozen", True, raising=False)
     assert cli.main() == 0 and len(seen) == 1

@@ -1,0 +1,102 @@
+# Everything that describes this jam. Only the owner may change this file.
+
+[jam]
+name = "@@JAM_NAME@@"
+owner = "@@OWNER@@"            # GitHub login of the host, who lands every PR
+repo = "@@REPO@@"              # owner/name on GitHub
+main_branch = "@@MAIN@@"
+noun = "@@NOUN@@"              # what a participant is called in docs and messages
+slices_dir = "@@SLICES@@"
+starter_handle = "starter"     # the reference slice folder everyone may read
+
+[tooling]
+install = "@@TOOLING@@"        # what requirements-jam.txt installs; change both to upgrade
+
+# GitHub login = "handle". The handle is the participant's folder under the slices directory.
+# Add people with: jamwich invite <login>
+[participants]
+
+[limits]
+max_open_prs = 3
+max_changed_lines_warn = 3000
+
+[paths]
+# Only the owner may change these.
+protected = [
+  ".github/**", "board/**", "BOARD.md", "CODEOWNERS",
+  # Files that steer AI agents. These stay protected even if they are removed from this list.
+  ".agents/**", ".claude/**", ".codex/**", ".gemini/**", ".opencode/**", ".cursor/**", "opencode.json*",
+  "AGENTS.md", "CLAUDE.md", "GEMINI.md",
+  ".gitignore", ".gitattributes", "jamwich.toml", "requirements-jam.txt",
+]
+# Existing files here may not be changed or removed; new files are welcome.
+protected_existing = ["tests/**"]
+# Touching these needs the owner's deps label on the PR.
+dependency = [
+  "addons/**", "**/*.gdextension", "**/requirements*.txt", "**/pyproject.toml", "**/setup.py", "**/setup.cfg",
+  "**/Pipfile", "**/package.json", "**/package-lock.json", "**/Cargo.toml", "**/*.csproj", "**/export_presets.cfg",
+]
+forbidden_suffixes = [
+  ".exe", ".dll", ".so", ".dylib", ".bat", ".cmd", ".ps1", ".sh", ".msi", ".apk", ".jar", ".pck", ".zip", ".7z",
+  ".tar", ".gz",
+]
+# The only OS scripts a participant may edit. Their whole content is scanned.
+editable_launchers = ["launcher.bat", "launcher.sh"]
+deps_label = "deps-approved"
+
+[points]
+enabled = true
+small = 1
+medium = 3
+large = 5
+clean_landing = 1
+
+[engine]
+adapter = "godot"
+version = "@@ENGINE_VERSION@@"
+smoke_marker = "JAM_SMOKE_OK"
+
+[automation]
+# false: nothing runs on GitHub. The owner checks PRs with `jamwich inspect` on their own computer.
+# true: GitHub Actions workflows check every PR automatically. Private repos spend Actions minutes on this.
+actions = @@ACTIONS@@
+
+[inspector]
+claude_review = false          # true adds an automatic AI review, by Claude; needs actions = true and your token
+model = "claude-opus-5-6"
+
+[contrib]
+mode = "branches"              # participants push branches to this repo; forks are not accepted
+
+[scope]
+exclude = ["board/**", "BOARD.md"]
+
+[scope.max_lines]
+".gd" = 400
+".md" = 300
+
+[scope.domains]
+core = ["core/**", "project.godot"]
+slices = ["@@SLICES@@/**"]
+tests = ["tests/**"]
+
+[[scope.forbid]]
+from = "core"
+to = ["slices"]
+reason = "slices register into core, never the other way round"
+
+# Caps for every numeric field a slice registers, by content kind. With strict = true, a kind or a
+# numeric field that has no cap here fails the balance check, so new stats need the owner's say.
+[balance]
+strict = true
+
+[balance.kinds.greeting]
+volume = { min = 0, max = 10 }
+
+# A cap on a combination of fields, for example damage per second:
+# [[balance.ratios]]
+# kind = "weapon"
+# label = "sheet DPS"
+# num = ["damage", "projectile_count"]
+# den = ["cooldown"]
+# max = 120

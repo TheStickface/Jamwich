@@ -2,7 +2,7 @@
 
 import sys
 
-from vibejam.cli import main
+from jamwich.cli import main
 
 if __name__ == "__main__":
     sys.exit(main())
