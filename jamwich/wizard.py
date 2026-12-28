@@ -35,7 +35,7 @@ RULE_DIRS = [".agents", ".claude", ".codex", ".gemini", ".opencode", ".cursor", 
              ".github", "board"]
 # What the first-build agent may not change. It may add tests, but not alter the ones the jam ships.
 HANDS_OFF = ["tests", *RULE_DIRS, "AGENTS.md", "CLAUDE.md", "GEMINI.md", "CODEOWNERS", "requirements-jam.txt", ".gitignore",
-             ".gitattributes", "BOARD.md", "launcher.bat", "launcher.sh"]
+             ".gitattributes", "BOARD.md", "launcher.bat", "launcher.sh", "export_presets.cfg"]
 AGENT_MAY_SET = {"root", "balance_kinds", "ratios", "domains", "forbid", "scope_exclude"}
 
 

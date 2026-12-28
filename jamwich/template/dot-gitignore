@@ -2,6 +2,8 @@
 .godot/
 build/
 dist/
+*.apk
+*.apk.idsig
 
 # Python
 .venv/

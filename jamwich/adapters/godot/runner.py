@@ -9,11 +9,13 @@ DEFAULT_TIMEOUT = 300
 ERROR_MARKS = ("SCRIPT ERROR", "Parse Error", "Failed to load script", "Compile Error")
 
 
-def run(exe: Path, project: Path, args: list[str], timeout: int = DEFAULT_TIMEOUT) -> tuple[int, str]:
+def run(exe: Path, project: Path, args: list[str], timeout: int = DEFAULT_TIMEOUT,
+        env: dict[str, str] | None = None) -> tuple[int, str]:
     """(exit code, combined output). A run that outlives the timeout is stopped and reported as exit -1."""
     cmd = [str(exe), "--headless", "--path", str(project), *args]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                              env=env)
     except subprocess.TimeoutExpired as exc:
         partial = exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
         return -1, f"{partial}\nStopped after {timeout} seconds without finishing."

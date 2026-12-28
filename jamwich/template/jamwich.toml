@@ -27,7 +27,7 @@ protected = [
   # Files that steer AI agents. These stay protected even if they are removed from this list.
   ".agents/**", ".claude/**", ".codex/**", ".gemini/**", ".opencode/**", ".cursor/**", "opencode.json*",
   "AGENTS.md", "CLAUDE.md", "GEMINI.md",
-  ".gitignore", ".gitattributes", "jamwich.toml", "requirements-jam.txt",
+  ".gitignore", ".gitattributes", "jamwich.toml", "requirements-jam.txt", "export_presets.cfg",
 ]
 # Existing files here may not be changed or removed; new files are welcome.
 protected_existing = ["tests/**"]
@@ -60,6 +60,15 @@ smoke_marker = "JAM_SMOKE_OK"
 # false: nothing runs on GitHub. The owner checks PRs with `jamwich inspect` on their own computer.
 # true: GitHub Actions workflows check every PR automatically. Private repos spend Actions minutes on this.
 actions = @@ACTIONS@@
+
+# The game as an Android app for playtesting: `jamwich android run` builds it and puts it on a plugged-in phone.
+# export_presets.cfg is written from this section; after a change here, run `jamwich render`.
+[android]
+enabled = true
+package = "@@ANDROID_PACKAGE@@"   # the app's id on a phone; change it before the first build, not after
+architectures = ["arm64-v8a", "x86_64"]   # phones, and emulators on a PC
+include = []                   # extra files the game reads that the engine does not import, such as "*.json"
+exclude = ["tests/*"]          # left out of the app
 
 [inspector]
 claude_review = false          # true adds an automatic AI review, by Claude; needs actions = true and your token

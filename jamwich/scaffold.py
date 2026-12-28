@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 from . import DEFAULT_INSTALL, board
-from .config import CONFIG_NAME, STARTERS, Config, load, set_value, toml_string
+from .config import ANDROID_ARCHS, CONFIG_NAME, STARTERS, Config, load, set_value, toml_string
 from .util import matches
 
 TEMPLATE = Path(__file__).parent / "template"
@@ -23,10 +23,42 @@ BINARY_SUFFIXES = (".png", ".ogg", ".wav")
 PLACEHOLDER = re.compile(r"@@([A-Z_]+)@@")
 # Files that are generated from jamwich.toml and safe to write again. Game files are never rewritten.
 GENERATED = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "CODEOWNERS", "requirements-jam.txt", "slices/README.md",
-             ".agents/skills/inspect-pr/SKILL.md", ".claude/skills/inspect-pr/SKILL.md", ".github/workflows/*.yml"]
+             ".agents/skills/inspect-pr/SKILL.md", ".claude/skills/inspect-pr/SKILL.md", ".github/workflows/*.yml",
+             "export_presets.cfg"]
 README = "README.md"
 OWNER_NOTE = re.compile(r"(?m)^\*Owner: describe the game here .*\*$")
 WORKFLOWS = ".github/workflows/*.yml"
+ANDROID_PRESET = "export_presets.cfg"  # written only while [android] enabled is on
+ANDROID_README = """
+### On a phone
+
+The game also runs on Android. To try the phone layout on your computer, with the mouse as your finger:
+
+```bash
+jamwich play --device phone      # also: tablet, fold, phone-portrait
+```
+
+To put it on a real phone, switch on USB debugging on the phone, plug it in and run:
+
+```bash
+jamwich android doctor           # says what your computer still needs (a JDK and the Android SDK)
+jamwich android run              # builds the app, installs it and starts it
+```
+
+`jamwich android build` only makes the file, in `build/android/`, which you can send to a tester to install.
+"""
+ANDROID_RULE = ("- **Phones:** the game also runs on Android, so everything must work by touch. On-screen controls "
+                "come from `core/mobile/` (`JamTouchControls` presses the same input actions as the keyboard; "
+                "`JamSafeArea` keeps HUD clear of notches). Read input through actions, never keys directly, and "
+                "check the layout with `jamwich play --device phone`.\n")
+
+
+def android_package(owner: str, name: str) -> str:
+    """A default app id for a new jam, such as com.host.testjam. Each part must start with a letter."""
+    def part(text: str, fallback: str) -> str:
+        word = re.sub(r"[^a-z0-9]", "", text.lower())
+        return word if word[:1].isalpha() else fallback + word
+    return f"com.{part(owner, 'jam')}.{part(name, 'game')}"
 
 
 def template_files(starter: str = "blank") -> list[tuple[Path, str]]:
@@ -78,6 +110,13 @@ def values(cfg: Config) -> dict[str, str]:
         "POINTS_RULE": points_rule(cfg),
         "SCORING": "\n".join(board.scoring_guide(cfg)),
         "LEADERBOARD": f"[![{cfg.name} leaderboard]({image})](BOARD.md)\n\n" if image else "",
+        "ANDROID_README": ANDROID_README if cfg.android else "",
+        "ANDROID_RULE": ANDROID_RULE if cfg.android else "",
+        "ANDROID_PACKAGE": cfg.android_package,
+        "ANDROID_INCLUDE": ",".join(cfg.android_include),
+        "ANDROID_EXCLUDE": ",".join(cfg.android_exclude),
+        "ANDROID_ARCHS": "\n".join(f"architectures/{arch}={str(arch in cfg.android_archs).lower()}"
+                                   for arch in ANDROID_ARCHS),
     }
     game = starter_text(cfg.starter, GAME_TEXT).strip()
     vals["GAME"] = render_text(game, vals) if game else NO_GAME
@@ -107,13 +146,14 @@ def render(cfg: Config, only: list[str] | None = None) -> list[str]:
     """Write template files into the jam. `only` limits it to matching template paths.
 
     The GitHub Actions workflows are written only when [automation] actions is on, and removed when it is off.
+    The Android export preset follows [android] enabled in the same way.
     """
     vals, written = values(cfg), []
     for src, rel in template_files(cfg.starter):
         if rel == CONFIG_NAME or (only is not None and not matches(rel, only)):
             continue
         target = jam_path(cfg, rel)
-        if matches(rel, [WORKFLOWS]) and not cfg.actions:
+        if (matches(rel, [WORKFLOWS]) and not cfg.actions) or (rel == ANDROID_PRESET and not cfg.android):
             (cfg.root / target).unlink(missing_ok=True)
             continue
         if src.suffix in BINARY_SUFFIXES:
@@ -137,7 +177,7 @@ def create(dest: Path, name: str, owner: str = "", repo: str = "", noun: str = "
     toml = render_text((TEMPLATE / CONFIG_NAME).read_text(encoding="utf-8"), {
         "JAM_NAME": name.replace('"', "'"), "OWNER": owner, "REPO": repo, "MAIN": main, "NOUN": noun,
         "SLICES": slices, "ENGINE_VERSION": engine_version, "TOOLING": tooling,
-        "ACTIONS": "true" if actions else "false"})
+        "ACTIONS": "true" if actions else "false", "ANDROID_PACKAGE": android_package(owner, name)})
     if starter != "blank":
         toml = set_value(toml, "jam", "starter", toml_string(starter)) + starter_text(starter, EXTRA_CONFIG)
     write_file(dest / CONFIG_NAME, toml)

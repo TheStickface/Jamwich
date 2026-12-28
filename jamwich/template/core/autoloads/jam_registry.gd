@@ -106,12 +106,18 @@ func dump() -> Dictionary:
 	return _kinds.duplicate(true)
 
 
+## Folders are listed through ResourceLoader, which also works inside an exported app (a phone build);
+## DirAccess is the fallback for folders the engine has not imported.
 func _sorted_dirs(path: String) -> Array[String]:
 	var out: Array[String] = []
-	var dir := DirAccess.open(path)
-	if dir != null:
-		for sub: String in dir.get_directories():
-			out.append(sub)
+	for entry: String in ResourceLoader.list_directory(path):
+		if entry.ends_with("/") and not entry.begins_with("."):
+			out.append(entry.trim_suffix("/"))
+	if out.is_empty():
+		var dir := DirAccess.open(path)
+		if dir != null:
+			for sub: String in dir.get_directories():
+				out.append(sub)
 	out.sort()
 	return out
 

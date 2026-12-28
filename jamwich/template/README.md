@@ -13,7 +13,7 @@ jamwich play
 ```
 
 On Windows you can also double-click [`launcher.bat`](launcher.bat) (run `.\launcher.bat setup` once first). On other systems: `sh launcher.sh`.
-
+@@ANDROID_README@@
 ## The game right now
 
 *Owner: describe the game here before inviting anyone. Genre, how a session plays, tone, look, and what kinds of content slices may add. Agents read this section to stay on-topic, and the inspector judges PRs against it.*

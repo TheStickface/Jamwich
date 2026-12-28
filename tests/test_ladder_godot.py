@@ -39,7 +39,7 @@ def run(jam, capsys) -> str:
 
 def test_fresh_jam_passes(engine, capsys):
     out = run(engine, capsys)
-    assert "LADDER OK" in out and out.count("[PASS]") == 7
+    assert "LADDER OK" in out and out.count("[PASS]") == 8
 
 
 def test_over_budget_content_fails_balance(engine, capsys):
@@ -117,7 +117,7 @@ func _run() -> void:
 
 def test_arena_jam_passes_the_full_ladder(arena, capsys):
     out = run(arena, capsys)
-    assert "LADDER OK" in out and out.count("[PASS]") == 8 and "test arena_test.gd" in out
+    assert "LADDER OK" in out and out.count("[PASS]") == 9 and "test arena_test.gd" in out
 
 
 def test_arena_slices_hear_events_and_custom_weapons_fire(arena, capsys):

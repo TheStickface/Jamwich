@@ -61,7 +61,8 @@ jamwich invite <friend's GitHub login>
 | `jamwich invite <login>` | Add a participant to the roster and invite them to the repo |
 | `jamwich doctor` | Report what is still missing from the setup |
 | `jamwich provision` | Install the pinned engine build, checked against its published SHA-512 |
-| `jamwich play`, `jamwich editor` | Run the game, or open it in the engine's editor |
+| `jamwich play [--device phone]`, `jamwich editor` | Run the game (optionally in a phone-shaped window with touch controls), or open it in the engine's editor |
+| `jamwich android doctor/build/install/run` | Build the game as an Android app and put it on a plugged-in phone or emulator |
 | `jamwich check` | For participants, before pushing: the PR gates on your branch, then the ladder |
 | `jamwich inspect --all [--ladder]` | For the owner: check open PRs, set the `gates` status and comment on failures |
 | `jamwich ladder [--root PATH]` | Run every verification step; ends in `LADDER OK` or `LADDER FAIL` |
@@ -70,6 +71,23 @@ jamwich invite <friend's GitHub login>
 | `jamwich board award/render/audit` | Award points for a merged PR and rebuild `BOARD.md` |
 | `jamwich leaderboard --publish` | Draw the leaderboard image and push it to the `leaderboard` branch |
 | `jamwich render` | Rewrite the generated files after editing `jamwich.toml` |
+
+## Playtesting on Android
+
+A new jam can be tried on a phone from the first day. Nothing here runs on GitHub, and the app is a debug build for testers, not a store release.
+
+- `jamwich play --device phone` (or `tablet`, `fold`, `phone-portrait`) runs the game on your computer in a window of that shape, with the touch controls on and the mouse as your finger.
+- `jamwich android run` builds the app from your checkout, installs it on the phone or emulator that `adb` sees, and starts it. `build` only makes `build/android/<name>.apk`; `install` puts the last build on a device.
+- `jamwich android doctor` lists what the computer still needs. Jamwich downloads the engine's Android export templates itself (once, about 1.3 GB, checked against the published SHA-512, into the engine's own templates folder). A JDK 17 or newer and the Android SDK are yours to install; Android Studio brings both, and they are found through the engine's editor settings, `JAVA_HOME` and `ANDROID_HOME`, or Android Studio's usual folders.
+
+What makes a jam ready for this:
+
+- **Settings.** `[android]` in `jamwich.toml` holds the app id, the architectures and what to leave out of the app. `export_presets.cfg` is generated from it and owner-only. `enabled = false` followed by `jamwich render` removes it.
+- **A mobile kit in the game**, in `core/mobile/`: `JamTouchControls` (a thumbstick and buttons that press ordinary input actions, so game code does not change), `JamSafeArea` (keeps HUD clear of notches) and `JamMobile` (is this a touch device, and where are the screen's unsafe edges). The arena starter uses all three; a game of your own adds a stick and buttons in a few lines. `tests/mobile_test.gd` checks the kit in the ladder.
+- **Project settings**: landscape orientation, a 1280x720 stretched viewport and ETC2/ASTC texture import.
+- **Slice discovery** that also works inside an exported app.
+
+A jam made before this has none of it. To add it, copy `core/mobile/`, `tests/mobile_test.gd` and `_sorted_dirs` in `core/autoloads/jam_registry.gd` from a new jam, add the project settings and the `[android]` section, then run `jamwich render`.
 
 ## Starters
 

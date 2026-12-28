@@ -6,7 +6,7 @@ import argparse
 import subprocess
 import sys
 
-from . import __version__, board, ci, gates, inspect_pr, ladder, leaderboard, scope, setup_repo, ui
+from . import __version__, android, board, ci, gates, inspect_pr, ladder, leaderboard, scope, setup_repo, ui
 from .adapters.base import get_adapter
 from .config import Config, ConfigError, load
 from .util import utf8_streams
@@ -48,11 +48,13 @@ def engine_run(cfg: Config, extra: list[str]) -> int:
     return subprocess.run([str(exe), "--path", str(cfg.root), *extra]).returncode
 
 
-def cmd_play(cfg: Config, _args: argparse.Namespace) -> int:
+def cmd_play(cfg: Config, args: argparse.Namespace) -> int:
+    extra = get_adapter(cfg.engine).play_args(android.DEVICES[args.device]) if args.device else []
     print("Importing new assets...")
     engine_run(cfg, ["--headless", "--import"])
-    print(f"Starting {cfg.name}. Any errors are listed here when you close the game.")
-    return engine_run(cfg, [])
+    shape = f" as on {android.DEVICES[args.device].about}; the mouse is your finger" if args.device else ""
+    print(f"Starting {cfg.name}{shape}. Any errors are listed here when you close the game.")
+    return engine_run(cfg, extra)
 
 
 def cmd_editor(cfg: Config, _args: argparse.Namespace) -> int:
@@ -66,7 +68,11 @@ def build_parser() -> argparse.ArgumentParser:
     ui.add_parser(sub)
     setup_repo.add_parsers(sub)
     sub.add_parser("provision", help="install the pinned engine").set_defaults(fn=cmd_provision)
-    sub.add_parser("play", help="run the game").set_defaults(fn=cmd_play)
+    play = sub.add_parser("play", help="run the game")
+    play.add_argument("--device", choices=sorted(android.DEVICES), default="",
+                      help="run in a window shaped like this device, with the touch controls on")
+    play.set_defaults(fn=cmd_play)
+    android.add_parser(sub)
     sub.add_parser("editor", help="open the project in the engine's editor").set_defaults(fn=cmd_editor)
     sub.add_parser("scope", help="run the scope lint alone").set_defaults(fn=cmd_scope)
     check = sub.add_parser("check", help="run the PR gates and the ladder on your branch before you push")

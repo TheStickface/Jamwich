@@ -15,6 +15,9 @@ AGENT_FILES = [".agents/**", ".claude/**", ".codex/**", ".gemini/**", ".opencode
 TIERS = ("small", "medium", "large")
 STARTERS = ("blank", "arena")  # "blank" is the template alone; the others are laid over it from starters/<name>/
 
+ANDROID_ARCHS = ("armeabi-v7a", "arm64-v8a", "x86", "x86_64")  # arm64-v8a: phones; x86_64: emulators on a PC
+ANDROID_PACKAGE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
+
 
 class ConfigError(Exception):
     pass
@@ -74,6 +77,11 @@ class Config:
     balance_kinds: dict[str, dict[str, dict[str, float]]]
     ratios: list[Ratio] = field(default_factory=list)
     starter: str = "blank"
+    android: bool = False
+    android_package: str = ""
+    android_archs: list[str] = field(default_factory=lambda: ["arm64-v8a", "x86_64"])
+    android_include: list[str] = field(default_factory=list)
+    android_exclude: list[str] = field(default_factory=list)
 
     def is_owner(self, login: str) -> bool:
         return login.lower() == self.owner.lower()
@@ -112,6 +120,23 @@ def _strings(value: Any, where: str) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise ConfigError(f"{where} must be a list of strings")
     return value
+
+
+def _android(table: dict[str, Any]) -> dict[str, Any]:
+    """The [android] settings. A jam without the section has no Android build."""
+    enabled = bool(table.get("enabled", False))
+    package = str(table.get("package", ""))
+    if enabled and not ANDROID_PACKAGE.fullmatch(package):
+        raise ConfigError('[android] package must look like "com.yourname.yourgame": lowercase words joined by dots')
+    archs = _strings(table.get("architectures", ["arm64-v8a", "x86_64"]), "android.architectures")
+    if not archs or not set(archs) <= set(ANDROID_ARCHS):
+        raise ConfigError(f"[android] architectures must be one or more of: {', '.join(ANDROID_ARCHS)}")
+    filters = {key: _strings(table.get(key, []), f"android.{key}") for key in ("include", "exclude")}
+    for key, globs in filters.items():
+        if any(not g or re.search(r'[,"\\\s]', g) for g in globs):
+            raise ConfigError(f"[android] {key} entries are file patterns without commas, quotes or spaces")
+    return {"android": enabled, "android_package": package, "android_archs": archs,
+            "android_include": filters["include"], "android_exclude": filters["exclude"]}
 
 
 def load(root: Path | str | None = None) -> Config:
@@ -195,6 +220,7 @@ def parse(data: dict[str, Any], root: Path) -> Config:
         balance_kinds=kinds,
         ratios=ratios,
         starter=starter,
+        **_android(_table(data, "android")),
     )
 
 

@@ -20,7 +20,7 @@ pytest
 
 | Path | Owns |
 | --- | --- |
-| `jamwich/cli.py` | Argument parser and entry point; `check`, `play`, `editor`, `provision`, `scope` |
+| `jamwich/cli.py` | Argument parser and entry point; `check`, `play` (and `--device`), `editor`, `provision`, `scope` |
 | `jamwich/config.py` | The `jamwich.toml` schema, validation and in-place `set_value` edits |
 | `jamwich/gates.py` | Deterministic PR gates (roster, paths, code patterns, launchers, deps label, open PR limit) |
 | `jamwich/ladder.py` | The verification steps: scope lint, adapter engine checks, registry dump, balance |
@@ -36,10 +36,11 @@ pytest
 | `jamwich/agents.py` | The AI agents that can do the first build: how each is found, installed and run unattended |
 | `jamwich/ui.py`, `jamwich/ui.html` | `jamwich ui`: the localhost server and its one page |
 | `scripts/build_app.py` | Packages the CLI and UI as one file with PyInstaller |
+| `jamwich/android.py` | `jamwich android`: finding the JDK and Android SDK, adb devices, build/install/run, the `play --device` screen shapes |
 | `jamwich/util.py` | Glob matching and git/gh subprocess helpers |
 | `jamwich/adapters/base.py` | The `EngineAdapter` protocol and `get_adapter` |
-| `jamwich/adapters/godot/` | Godot provisioning, headless runner, project check, parse gate, patterns |
-| `jamwich/template/` | Files of a new jam, including the slice contract, registry autoload, tests, skill and workflows |
+| `jamwich/adapters/godot/` | Godot provisioning, headless runner, project check, parse gate, patterns, Android export (`export.py`) |
+| `jamwich/template/` | Files of a new jam, including the slice contract, registry autoload, the mobile kit (`core/mobile/`), tests, skill and workflows |
 | `jamwich/starters/arena/` | The default starter: a survivors arena (`core/`, art, an example slice, a test), its balance caps (`_config.toml`) and its README section (`_readme.md`) |
 
 ## Invariants
@@ -54,6 +55,9 @@ pytest
 - **The first build cannot change the rules.** An agent may be able to run commands, so git history and `wizard.HANDS_OFF` files are restored and new files in `wizard.RULE_DIRS` removed, other `jamwich.toml` settings must be unchanged, and only a build that passes the ladder is committed.
 - **Packaged app.** With PyInstaller there is no `python -m jamwich`; start the tool again through `util.self_command()`. A new data file needs an entry in both `pyproject.toml` and `scripts/build_app.py`.
 - **No favourite agent.** Shared rules go in `AGENTS.md` and `.agents/skills/`; the `.claude` skill, `CLAUDE.md` and `GEMINI.md` in the template only point there. `config.AGENT_FILES` are always protected. The automatic review in Actions is the one Claude-only part.
+- **Android is for playtesting, and local.** `jamwich android` makes a debug build of the working checkout on the builder's own computer; nothing builds or publishes on GitHub, and Jamwich itself is not an Android app. `export_presets.cfg` is generated from `[android]` (written only while `enabled` is on, like the workflows) and owner-only. A jam without the section has no Android build.
+- **Touch goes through input actions.** The kit in `core/mobile/` presses InputMap actions, so game code never branches on the device. `JamMobile` reads `--jam-touch` and `--jam-safe-area=` after `--`; the Godot adapter's `play_args` writes them. They may change how the game is shown and controlled, never how it plays.
+- **Godot reports a failed export with exit code 0.** `export.export` judges by the output file and the log. The export can also restart adb, so `run` waits for the device to come back before installing.
 - **Engine boundary.** Engine-specific behavior belongs behind `EngineAdapter`; gates and ladder reach it through `get_adapter`.
 - **Template naming.** `dot-x` in the template becomes `.x` in a jam. `@@NAME@@` placeholders are filled from `scaffold.values()` (`jamwich.toml` has its own dict in `scaffold.create`); an unknown one raises `KeyError`. Template and starter files are read as UTF-8 text, except `scaffold.BINARY_SUFFIXES`, which are copied byte for byte (add a new binary type there and in `.gitattributes`).
 - **Starters.** `create` defaults to `blank`; `jamwich new` and the wizard default to `arena`. The choice is stored as `[jam] starter`, because `render` and `init` must pick the same README text. A starter file replaces the template file at the same path, and only `scaffold.GENERATED` and the README are ever re-rendered. The shared registry loads `core/content/base_content.gd` when a game has one; it must keep working when there is none.
@@ -74,6 +78,7 @@ pytest
 ## Known limits and open work
 
 - Fork-based contribution is not supported: config rejects any `[contrib] mode` other than `branches`, and the gates fail cross-repository PRs.
+- The Android build needs a JDK and the Android SDK that Jamwich does not install, and has only been run on Windows with an emulator. There is no iOS or web build, and no release (signed, store-ready) build.
 - Godot is the only adapter. Some core code still assumes it: `doctor` imports the Godot provisioner directly, `scaffold.set_project_name` edits `project.godot`, and the template is a Godot project.
 - The leaderboard image lives on a branch of the jam repo, so it shows in the README only for public repos.
 - Branch protection on a private repo needs a paid GitHub plan.
