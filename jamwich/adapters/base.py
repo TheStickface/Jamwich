@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import TYPE_CHECKING, Callable, Protocol
 
 from ..config import Config
+
+if TYPE_CHECKING:
+    from ..android import Check, Device, Tools
 
 Pattern = tuple[str, str]  # (regex, reason), matched against each line a PR adds
 
@@ -47,6 +50,26 @@ class EngineAdapter(Protocol):
 
     def file_warnings(self, path: str, added: list[str]) -> list[str]:
         """Extra reviewer flags for engine config files."""
+        ...
+
+    def play_args(self, device: Device) -> list[str]:
+        """Engine arguments that run the game in a window shaped like a phone, with touch controls on."""
+        ...
+
+    def android_tools(self, cfg: Config) -> Tools:
+        """The JDK and Android SDK the engine will build with."""
+        ...
+
+    def android_checks(self, cfg: Config, root: Path) -> list[Check]:
+        """What the engine and the project still need before an Android build."""
+        ...
+
+    def android_provision(self, cfg: Config) -> None:
+        """Install what the engine needs to build for Android."""
+        ...
+
+    def android_export(self, cfg: Config, root: Path, out: Path, tools: Tools) -> StepResult:
+        """Build the checkout as a debug Android app at `out`."""
         ...
 
 

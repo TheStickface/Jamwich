@@ -33,7 +33,8 @@ func show_hero_select() -> void:
 
 	var sub := Label.new()
 	var slice_ids := ArenaContent.get_slice_ids()
-	sub.text = "Pick a hero • %d slice(s) loaded • WASD/Arrows move • Space dash" % slice_ids.size()
+	var how := "Drag to move • DASH button" if JamMobile.is_touch() else "WASD/Arrows move • Space dash"
+	sub.text = "Pick a hero • %d slice(s) loaded • %s" % [slice_ids.size(), how]
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 15)
 	sub.add_theme_color_override("font_color", ArenaPalette.architecture())

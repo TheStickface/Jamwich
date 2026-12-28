@@ -9,6 +9,7 @@ signal audio_toggled(muted: bool)
 
 var overlays: ArenaOverlayPanels = null
 
+var _safe: Control = null  # the screen without notches and rounded corners; the HUD lives in it
 var _hud_panel: PanelContainer = null
 var _hud_box: VBoxContainer = null
 var _hp_bar: ProgressBar = null
@@ -35,6 +36,12 @@ func _ready() -> void:
 
 
 func _build_hud() -> void:
+	var safe_area := JamSafeArea.new()
+	add_child(safe_area)
+	_safe = Control.new()
+	_safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	safe_area.add_child(_safe)
+
 	_hud_panel = PanelContainer.new()
 	_hud_panel.position = Vector2(16.0, 12.0)
 	_hud_panel.visible = false
@@ -48,7 +55,7 @@ func _build_hud() -> void:
 	panel_style.content_margin_top = 8.0
 	panel_style.content_margin_bottom = 8.0
 	_hud_panel.add_theme_stylebox_override("panel", panel_style)
-	add_child(_hud_panel)
+	_safe.add_child(_hud_panel)
 
 	_hud_box = VBoxContainer.new()
 	_hud_box.add_theme_constant_override("separation", 6)
@@ -103,7 +110,7 @@ func _build_hud() -> void:
 		_audio_btn.text = "Audio: OFF" if _audio_muted else "Audio: ON"
 		audio_toggled.emit(_audio_muted)
 	)
-	add_child(_audio_btn)
+	_safe.add_child(_audio_btn)
 
 
 func _build_banner() -> void:

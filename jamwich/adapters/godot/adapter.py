@@ -6,9 +6,10 @@ import json
 import re
 from pathlib import Path
 
+from ...android import Check, Device, Tools
 from ...config import Config
 from ..base import Step, StepResult
-from . import patterns, project_check, provision, runner
+from . import export, patterns, project_check, provision, runner
 
 DUMP_MARKER = "JAM_REGISTRY_DUMP "
 PARSE_MARKER = "JAMWICH_PARSE_OK"
@@ -31,6 +32,24 @@ class GodotAdapter:
         if found is None:
             raise RuntimeError(f"Godot {cfg.engine_version} is not installed. Run: jamwich provision")
         return found
+
+    def play_args(self, device: Device) -> list[str]:
+        """The game reads what follows `--` (core/mobile/jam_mobile.gd in the template)."""
+        return ["--resolution", f"{device.width}x{device.height}", "--", "--jam-touch",
+                "--jam-safe-area=" + ",".join(str(edge) for edge in device.insets)]
+
+    def android_tools(self, cfg: Config) -> Tools:
+        return export.tools(cfg.engine_version)
+
+    def android_checks(self, cfg: Config, root: Path) -> list[Check]:
+        return export.checks(cfg, root)
+
+    def android_provision(self, cfg: Config) -> None:
+        self.provision(cfg)
+        export.install_templates(cfg.engine_version)
+
+    def android_export(self, cfg: Config, root: Path, out: Path, tools: Tools) -> StepResult:
+        return export.export(self.exe(cfg), root, out, tools)
 
     def needs_deps(self, path: str, line: str) -> bool:
         return bool(re.search(patterns.ADDON_REFERENCE, line))
