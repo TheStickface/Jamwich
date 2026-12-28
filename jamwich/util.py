@@ -24,6 +24,12 @@ def sh(*cmd: str, cwd: Path, check: bool = True) -> str:
     return proc.stdout
 
 
+def uncommitted(root: Path) -> list[str]:
+    """`git status` lines, without the untracked .uid files the engine writes next to scripts when it runs."""
+    status = sh("git", "status", "--porcelain", "--untracked-files=all", cwd=root).splitlines()
+    return [ln for ln in status if not (ln.startswith("??") and ln.rstrip('"').endswith(".uid"))]
+
+
 def self_command() -> list[str]:
     """How to start this program again: the packaged app itself, or `python -m jamwich`."""
     return [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "jamwich"]

@@ -9,7 +9,7 @@ from pathlib import Path
 from ...android import Check, Device, Tools
 from ...config import Config
 from ..base import Step, StepResult
-from . import export, patterns, project_check, provision, runner
+from . import export, patterns, project_check, provision, runner, slice_copy
 
 DUMP_MARKER = "JAM_REGISTRY_DUMP "
 PARSE_MARKER = "JAMWICH_PARSE_OK"
@@ -50,6 +50,12 @@ class GodotAdapter:
 
     def android_export(self, cfg: Config, root: Path, out: Path, tools: Tools) -> StepResult:
         return export.export(self.exe(cfg), root, out, tools)
+
+    def content_ids(self, files: dict[str, str]) -> list[str]:
+        return slice_copy.content_ids(files)
+
+    def rename_slice(self, root: Path, files: dict[str, str], prefix: str) -> dict[str, str]:
+        return slice_copy.rename(root, files, prefix)
 
     def needs_deps(self, path: str, line: str) -> bool:
         return bool(re.search(patterns.ADDON_REFERENCE, line))

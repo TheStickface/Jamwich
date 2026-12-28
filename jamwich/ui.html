@@ -150,8 +150,8 @@ dd { margin:0; overflow-wrap:anywhere; }
         <div class="actions"><button class="primary" data-open="play" id="play">Play</button>
           <button data-open="editor" id="editor">Open in Godot</button><button data-open="folder">Open folder</button></div>
         <div id="share"><h2>Send this to your friends</h2>
-          <textarea id="message" rows="9" readonly aria-label="Message for friends"></textarea>
-          <div class="actions"><button id="copy">Copy message</button></div></div>
+          <p class="hint" id="shareHint"></p>
+          <div id="messages"></div></div>
         <div id="tokenHelp" hidden><h2>Finish the automatic review</h2>
           <p class="hint">The automatic review runs on Claude, and only you can add your token. Run these two commands in a terminal:</p>
           <textarea id="tokenText" rows="2" readonly aria-label="Token commands"></textarea></div>
@@ -319,6 +319,18 @@ function drawJob(job) {
   const title = job.finished ? job.info.options.name + " is ready" : job.failed && !job.running ? "A step failed" : "Creating your jam";
   if ($("progressTitle").textContent !== title) $("progressTitle").textContent = title;
 }
+function drawInvites(invites) {
+  $("shareHint").textContent = invites.length ? "One message for each friend, with their own prompt for their AI agent."
+    : "Nobody is invited yet. Add people with: jamwich invite <login>. It prints the message to send them.";
+  $("messages").replaceChildren(...invites.map(({login, message}) => {
+    const box = el("div", "", "field"), text = el("textarea"), copy = el("button", "Copy message for " + login);
+    text.rows = 9; text.readOnly = true; text.value = message; text.setAttribute("aria-label", "Message for " + login);
+    copy.onclick = async () => { await navigator.clipboard.writeText(message); copy.textContent = "Copied"; };
+    const row = el("div", "", "actions"); row.append(copy);
+    box.append(el("b", "@" + login), text, row);
+    return box;
+  }));
+}
 async function watch() {
   creating = true; show(panes.length - 1);
   $("review").hidden = true; $("progress").hidden = false;
@@ -327,11 +339,7 @@ async function watch() {
     $("done").hidden = false;
     $("play").hidden = $("editor").hidden = !info.options.install_engine;
     $("share").hidden = !info.repo;
-    const folders = Object.entries(info.handles).map(([who, h]) => `  ${who}: slices/${h}/`).join("\n");
-    $("message").value = `You're invited to ${info.options.name}!\n\n1. Accept the invitation: https://github.com/${info.repo}/invitations\n` +
-      `2. Install Git and Python 3.11 or newer, then clone https://github.com/${info.repo}\n` +
-      `3. In that folder run: .\\launcher.bat setup   (Mac or Linux: sh launcher.sh setup)\n` +
-      `4. Point your AI agent at README.md and AGENTS.md, and tell it your idea.` + (folders ? `\n\nYour folder:\n${folders}` : "");
+    drawInvites(info.invites || []);
     $("tokenHelp").hidden = !info.options.claude_review;
     $("tokenText").value = `claude setup-token\ngh secret set CLAUDE_CODE_OAUTH_TOKEN --env inspector --repo ${info.repo}`;
   } else {
@@ -353,7 +361,6 @@ document.querySelectorAll("[data-open]").forEach(b => b.onclick = async () => {
   $("error").hidden = true;
   try { await call("/api/open", {what: b.dataset.open}); } catch (err) { fail(err); }
 });
-$("copy").onclick = async () => { await navigator.clipboard.writeText($("message").value); $("copy").textContent = "Copied"; };
 $("quit").onclick = async () => {
   try { await call("/api/quit", {}); document.querySelector("main").replaceChildren(el("p", "Jamwich has closed. You can close this tab.")); $("nav").hidden = $("quit").hidden = true; }
   catch (err) { fail(err); }

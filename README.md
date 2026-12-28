@@ -40,7 +40,7 @@ The app is not code-signed, so Windows or macOS may warn before opening a copy t
 You need Python 3.11+, git, and the [GitHub CLI](https://cli.github.com) logged in.
 
 ```bash
-pip install "jamwich @ git+https://github.com/TheStickface/Jamwich@v0.1.0"
+pip install "jamwich @ git+https://github.com/TheStickface/Jamwich@v0.2.0"
 jamwich new my-jam --name "My Jam"
 cd my-jam
 git init -b main
@@ -51,6 +51,14 @@ jamwich invite <friend's GitHub login>
 
 `jamwich init --dry-run` shows every change first. Then describe your game in the jam's `README.md`, commit, and push. Participants read that page and `AGENTS.md`, and so do their agents.
 
+## Join a jam
+
+Participants do not need the app or the setup page. The host's message has everything:
+
+1. Accept the GitHub invitation, install Git, Python 3.11+ and the GitHub CLI, and log in with `gh auth login`.
+2. Clone the jam and run `.\launcher.bat setup` (Mac or Linux: `sh launcher.sh setup`). It installs the tools and runs `jamwich join`.
+3. Paste the prompt from the message into any AI agent, with your idea. The jam's `add-slice` skill takes it from there to a pull request, and asks you to play the result first.
+
 ## Commands
 
 | Command | What it does |
@@ -58,12 +66,15 @@ jamwich invite <friend's GitHub login>
 | `jamwich ui` | Create a jam step by step in the browser |
 | `jamwich new <folder> [--starter arena\|blank]` | Create a jam from the template |
 | `jamwich init` | Write `jamwich.toml`, regenerate the docs and workflows, and set up the GitHub repo |
-| `jamwich invite <login>` | Add a participant to the roster and invite them to the repo |
+| `jamwich invite <login> [--push]` | Add a participant to the roster, invite them to the repo and print the message to send them; `--push` also commits the roster and pushes main, with any other unpushed commits on it |
+| `jamwich join` | For participants: check this computer, install the engine and show your folder |
+| `jamwich slice new <idea>` | For participants: start a slice in your folder as a copy of the reference slice, with its own ids |
 | `jamwich doctor` | Report what is still missing from the setup |
 | `jamwich provision` | Install the pinned engine build, checked against its published SHA-512 |
 | `jamwich play [--device phone]`, `jamwich editor` | Run the game (optionally in a phone-shaped window with touch controls), or open it in the engine's editor |
 | `jamwich android doctor/build/install/run` | Build the game as an Android app and put it on a plugged-in phone or emulator |
 | `jamwich check` | For participants, before pushing: the PR gates on your branch, then the ladder |
+| `jamwich submit --idea TEXT` | For participants: run `check`, push your branch and open its PR (repeat `--idea` for each idea) |
 | `jamwich inspect --all [--ladder]` | For the owner: check open PRs, set the `gates` status and comment on failures |
 | `jamwich ladder [--root PATH]` | Run every verification step; ends in `LADDER OK` or `LADDER FAIL` |
 | `jamwich gates diff --base A --head B --author LOGIN` | Run the PR gates on two local refs |
@@ -130,7 +141,7 @@ cooldown = { min = 0.2, max = 10 }
 
 By default everything runs locally and costs nothing:
 
-1. A participant commits and runs `jamwich check`: the gates on their branch, then the ladder.
+1. A participant commits and runs `jamwich check`: the gates on their branch, then the ladder. `jamwich submit` does the same, then pushes and opens the PR.
 2. The owner runs `jamwich inspect --all` from an up-to-date main checkout. The gates read each PR as data, using the config and tooling from main, so a PR cannot change the rules it is judged by. The result is recorded as the `gates` commit status, which branch protection can require, and failures get a "Jam check" comment.
 3. `jamwich inspect --all --ladder` also runs each passing PR's code through the ladder, in a throwaway merge worktree on the owner's computer. The gates block process spawning, networking and native extensions before any PR code runs, but read the diff of a PR you do not trust first.
 4. The owner lands PRs by asking their AI agent to "inspect PR 12" (`/inspect-pr 12` in Claude Code, `$inspect-pr 12` in Codex), which awards points and republishes the leaderboard.

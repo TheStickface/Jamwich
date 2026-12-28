@@ -9,7 +9,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 
-from . import board, scaffold
+from . import SOURCE_REPO, board, invites, scaffold
 from .adapters.base import get_adapter
 from .config import CONFIG_NAME, STARTERS, Config, ConfigError, load, set_value, toml_string
 
@@ -173,6 +173,37 @@ def invite_command(cfg: Config, login: str) -> Command:
                    ["gh", "api", "-X", "PUT", f"repos/{cfg.repo}/collaborators/{login}", "-f", "permission=push"])
 
 
+def git_run(cfg: Config, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], cwd=cfg.root, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace")
+
+
+def commit_blocker(cfg: Config, files: list[str]) -> str:
+    """Why the invite must not commit `files`, or "". Asked before they are edited."""
+    branch = git_run(cfg, "symbolic-ref", "--short", "HEAD").stdout.strip()
+    if branch != cfg.main_branch:
+        return f"this checkout is not on {cfg.main_branch}"
+    status = git_run(cfg, "status", "--porcelain", "--", *files)
+    if status.returncode != 0 or status.stdout.strip():
+        return f"{' or '.join(files)} already had uncommitted changes"
+    return ""
+
+
+def commit_and_push(cfg: Config, files: list[str], login: str) -> int:
+    """Commit only `files`, leaving the rest of the index and working tree alone, and push the main branch."""
+    main = cfg.main_branch
+    commit = git_run(cfg, "commit", "-q", "-m", f"Invite @{login}", "--", *files)
+    if commit.returncode != 0:
+        print(f"The commit failed: {(commit.stderr or commit.stdout).strip()}")
+        return 1
+    push = git_run(cfg, "push", "origin", main)
+    if push.returncode != 0:
+        print(f"The push failed: {push.stderr.strip()}\nThe commit is kept. Fix the cause, then run: git push origin {main}")
+        return 1
+    print(f"Committed {' and '.join(files)} and pushed {main}.")
+    return 0
+
+
 def cmd_invite(cfg: Config, args: argparse.Namespace) -> int:
     login = args.login.lstrip("@")
     handle = args.handle or default_handle(login)
@@ -180,6 +211,8 @@ def cmd_invite(cfg: Config, args: argparse.Namespace) -> int:
     if handle in taken or handle == cfg.starter_handle:
         raise SystemExit(f"The handle '{handle}' is already used; pick another with --handle.")
     cmd = invite_command(cfg, login)
+    files = [CONFIG_NAME, "BOARD.md"]
+    blocker = "" if args.dry_run else commit_blocker(cfg, files)
     print(f"@{login} joins as `{handle}` ({cfg.slices_dir}/{handle}/).")
     if args.dry_run:
         print(f"Dry run: {CONFIG_NAME} would gain the line `{login} = \"{handle}\"`. Nothing was changed.")
@@ -194,8 +227,32 @@ def cmd_invite(cfg: Config, args: argparse.Namespace) -> int:
     else:
         failed = run_commands([cmd], args.dry_run)
     if not args.dry_run:
-        print(f"Commit {CONFIG_NAME} and BOARD.md to {cfg.main_branch}: the gates read the roster from there.")
+        failed += offer_commit(cfg, args, files, login, blocker)
+    elif args.push:
+        print(f"Dry run: {' and '.join(files)} would be committed and {cfg.main_branch} pushed.")
+    if cfg.repo:
+        print(f"\nSend this to @{login}:\n\n{invites.message(cfg.name, cfg.repo, cfg.slices_dir, {login: handle})}")
+        if not args.skip_github and gh_text("api", f"repos/{SOURCE_REPO}", "--jq", ".private") == "true":
+            print(f"\nNote for you, not for them: the jam's tools install from github.com/{SOURCE_REPO}, which is "
+                  f"private. @{login} needs read access to it before setup can work.")
     return 1 if failed else 0
+
+
+def offer_commit(cfg: Config, args: argparse.Namespace, files: list[str], login: str, blocker: str) -> int:
+    """Commit and push the roster if the host wants that; otherwise say what is left to do."""
+    reminder = f"Commit {CONFIG_NAME} and BOARD.md to {cfg.main_branch}: the gates read the roster from there."
+    if args.push or sys.stdin.isatty():
+        if blocker:
+            print(f"Not committing for you: {blocker}.\n{reminder}")
+            return 1 if args.push else 0
+        if not git_run(cfg, "status", "--porcelain", "--", *files).stdout.strip():
+            print("The roster did not change, so there is nothing to commit.")
+            return 0
+        if args.push or input(f"Commit {CONFIG_NAME} and BOARD.md and push {cfg.main_branch} (with any other "
+                              "unpushed commits on it)? [y/N]: ").strip().lower() in ("y", "yes"):
+            return commit_and_push(cfg, files, login)
+    print(reminder)
+    return 0
 
 
 def cmd_render(cfg: Config, args: argparse.Namespace) -> int:
@@ -290,6 +347,9 @@ def add_parsers(sub: argparse._SubParsersAction) -> None:
     invite.add_argument("--handle", default="")
     invite.add_argument("--skip-github", action="store_true")
     invite.add_argument("--dry-run", action="store_true")
+    invite.add_argument("--push", action="store_true",
+                        help="commit jamwich.toml and BOARD.md and push the main branch, "
+                             "with any other unpushed commits on it, without asking")
     invite.set_defaults(fn=cmd_invite)
 
     render = sub.add_parser("render", help="rewrite the generated files from jamwich.toml")

@@ -83,6 +83,9 @@ def test_github_failure_can_be_retried_from_that_step(tmp_path, monkeypatch):
     assert run(job)["finished"]
     assert "--private" in ran[0] and "host/goblin-jam" in ran[0]
     assert any("invite @pal" in what for what in ran[-1])
+    [invite] = shot["info"]["invites"]
+    assert invite["login"] == "pal" and "gh repo clone host/goblin-jam" in invite["message"]
+    assert "slices/pal/" in invite["message"] and "gh auth login" in invite["message"]
     heads = subprocess.run(["git", "branch", "--list"], cwd=bare, capture_output=True, text=True).stdout
     assert "main" in heads
 
@@ -223,6 +226,12 @@ def test_page_covers_every_option():
     page = ui.PAGE.read_text(encoding="utf-8")
     for name in Options.__dataclass_fields__:
         assert f'id="{name}"' in page, name
+
+
+def test_page_takes_the_friends_message_from_python_and_keeps_it_inert():
+    page = ui.PAGE.read_text(encoding="utf-8")
+    assert "info.invites" in page and "text.value = message" in page
+    assert "You're invited" not in page and "innerHTML" not in page
 
 
 def test_packaged_app_without_arguments_opens_the_ui(monkeypatch):

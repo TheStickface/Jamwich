@@ -6,7 +6,7 @@ import argparse
 import subprocess
 import sys
 
-from . import __version__, android, board, ci, gates, inspect_pr, ladder, leaderboard, scope, setup_repo, ui
+from . import __version__, android, board, ci, gates, inspect_pr, join, ladder, leaderboard, scope, setup_repo, slices, submit, ui
 from .adapters.base import get_adapter
 from .config import Config, ConfigError, load
 from .util import utf8_streams
@@ -25,13 +25,13 @@ def cmd_scope(cfg: Config, _args: argparse.Namespace) -> int:
 
 def cmd_check(cfg: Config, args: argparse.Namespace) -> int:
     """What a participant runs before pushing: the PR gates on their branch, then the ladder."""
-    from .util import sh
+    from .util import sh, uncommitted
     author = args.author or setup_repo.gh_text("api", "user", "--jq", ".login")
     if not author:
         raise SystemExit("Pass --author with your GitHub login, or log in with `gh auth login`.")
     main = f"origin/{cfg.main_branch}"
     subprocess.run(["git", "fetch", "--quiet", "origin", cfg.main_branch], cwd=cfg.root, capture_output=True)
-    if sh("git", "status", "--porcelain", cwd=cfg.root).strip():
+    if uncommitted(cfg.root):
         print("Note: uncommitted changes are tested by the ladder but not seen by the gates. Commit first.\n")
     rep = gates.Report(f"{cfg.name} PR gates")
     base = sh("git", "merge-base", main, "HEAD", cwd=cfg.root).strip()
@@ -67,6 +67,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="cmd", required=True)
     ui.add_parser(sub)
     setup_repo.add_parsers(sub)
+    join.add_parser(sub)
+    slices.add_parser(sub)
     sub.add_parser("provision", help="install the pinned engine").set_defaults(fn=cmd_provision)
     play = sub.add_parser("play", help="run the game")
     play.add_argument("--device", choices=sorted(android.DEVICES), default="",
@@ -78,6 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
     check = sub.add_parser("check", help="run the PR gates and the ladder on your branch before you push")
     check.add_argument("--author", default="", help="your GitHub login (default: the gh login)")
     check.set_defaults(fn=cmd_check)
+    submit.add_parser(sub)
     inspect_pr.add_parser(sub)
     ladder.add_parser(sub)
     gates.add_parser(sub)

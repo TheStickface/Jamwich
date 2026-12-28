@@ -29,10 +29,17 @@ exit /b 0
 
 :setup
 python -m pip install -r requirements-jam.txt || goto failed
-python -m jamwich provision || goto failed
+python -m jamwich join || goto incomplete
 echo Setup finished. Run .\launcher.bat to play.
 pause
 exit /b 0
+
+:incomplete
+echo.
+echo Setup is not finished. Fix what is listed above, then run .\launcher.bat setup again.
+echo If the engine is installed, you can already play: .\launcher.bat
+pause
+exit /b 1
 
 :help
 echo.
