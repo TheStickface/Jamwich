@@ -7,20 +7,24 @@ A game jam where each @@NOUN@@ and their AI agent add isolated slices to one sha
 ## Setup and verification
 ```bash
 python -m pip install -r requirements-jam.txt
-jamwich provision        # installs the pinned engine
+jamwich join             # checks your setup, installs the pinned engine, shows your folder
 jamwich play             # run the game
 jamwich check            # before every push: the PR gates on your branch, then the full ladder
 ```
 `jamwich check` must end in `CHECK OK`. It runs on your computer; commit first, because the gates read your commits.
 
 ## Adding content
-- **Slices:** create `@@SLICES@@/<your handle>/<idea>/slice.gd` extending `JamSlice`. `JamRegistry` finds it by its folder at startup. Copy `@@SLICES@@/starter/hello/` to begin.
+To take an idea to an open PR, follow the [`add-slice` skill](.agents/skills/add-slice/SKILL.md).
+
+- **Slices:** create `@@SLICES@@/<your handle>/<idea>/slice.gd` extending `JamSlice`. `JamRegistry` finds it by its folder at startup. `jamwich slice new <idea>` starts one as a copy of the reference slice.
 - **Register content** in `register(registry)` with `registry.add(kind, id, fields)`. Numeric fields must sit inside the caps in `[balance]` of `jamwich.toml`; a new kind or a new numeric field needs the owner to add a cap first.
 - **React to the game** by overriding `on_event(event, payload)`.
 - **Keep `core/` free of slices:** `core/` never references `@@SLICES@@/`. Keep all code, scenes and assets for an idea inside its own slice folder.
 - Keep scripts statically typed and under the line caps in `[scope.max_lines]`.
 
 ## PR rules
+Open your PR with `jamwich submit --idea "..."` (one `--idea` per separate idea).
+
 Every PR into `@@MAIN@@` is judged by the deterministic gates, the verification ladder, and the owner-run `inspect-pr` skill. The owner runs the same gates and ladder you run with `jamwich check`, and records the result on your PR. @@POINTS_RULE@@
 - **Bundle or split as you like.** A PR may hold several ideas if its description lists each one. One failing idea holds up the whole PR.
 - **Up to @@MAX_PRS@@ open PRs per @@NOUN@@.** One more is closed automatically. Branch in this repo (no forks), target `@@MAIN@@`.

@@ -23,7 +23,8 @@ BINARY_SUFFIXES = (".png", ".ogg", ".wav")
 PLACEHOLDER = re.compile(r"@@([A-Z_]+)@@")
 # Files that are generated from jamwich.toml and safe to write again. Game files are never rewritten.
 GENERATED = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "CODEOWNERS", "requirements-jam.txt", "slices/README.md",
-             ".agents/skills/inspect-pr/SKILL.md", ".claude/skills/inspect-pr/SKILL.md", ".github/workflows/*.yml",
+             ".agents/skills/inspect-pr/SKILL.md", ".claude/skills/inspect-pr/SKILL.md",
+             ".agents/skills/add-slice/SKILL.md", ".claude/skills/add-slice/SKILL.md", ".github/workflows/*.yml",
              "export_presets.cfg"]
 README = "README.md"
 OWNER_NOTE = re.compile(r"(?m)^\*Owner: describe the game here .*\*$")

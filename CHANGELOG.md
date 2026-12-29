@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 Renamed from VibeJam-Core to Jamwich: the package and command are `jamwich`, a jam's settings file is
 `jamwich.toml`, Godot installs go in `~/.jamwich`, and the environment variables start with `JAMWICH_`.
@@ -22,6 +22,19 @@ jams carry what this needs: an `[android]` section that `export_presets.cfg` is 
 settings, slice discovery that works inside an exported app, and a small kit in `core/mobile/` (touch stick and
 buttons that press input actions, a safe-area container) that the arena starter uses and the ladder tests.
 Everything is local; nothing is built or published on GitHub.
+
+Joining a jam: `jamwich join` checks a participant's computer, installs the engine and names their folder (launcher
+`setup` runs it), `jamwich slice new` starts a slice with its own ids, and `jamwich submit` checks, pushes and opens
+the PR. Jams carry an `add-slice` skill that takes any AI agent through those steps. The host's message to friends
+includes a ready prompt for each person and names the GitHub CLI; `jamwich invite` prints it too, and can commit and
+push the roster.
+
+Launcher fix: `sh launcher.sh` stopped at once with "Not a directory" on Mac and Linux. Jams made before this keep
+their old launchers; copy `launcher.sh` and `launcher.bat` from a new jam to get the fix and the `join` step.
+
+Install fix: new jams pin this release. The v0.1.0 tag they pinned before holds the package under its old name,
+so `jamwich` could not be installed from it. In a jam that has the old pin, change it in both `jamwich.toml` and
+`requirements-jam.txt`.
 
 ## 0.1.0
 

@@ -3,11 +3,13 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import tomllib
 import zipfile
+from pathlib import Path
 
 import pytest
 
-from jamwich import cli, scaffold
+from jamwich import DEFAULT_INSTALL, SOURCE_REPO, __version__, cli, scaffold
 from jamwich.adapters.godot import project_check, provision
 from jamwich.config import load
 
@@ -175,3 +177,14 @@ def test_pick_asset_takes_the_first_name_the_release_lists():
     assert provision.pick_asset(sums, names) == ("Godot_v4.3-stable_macos.universal.zip", "aa")
     with pytest.raises(SystemExit, match="refusing to install"):
         provision.pick_asset(sums, ["Godot_v4.3-stable_win64.exe.zip"])
+
+
+def test_version_and_install_pin_agree(jam):
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert project["version"] == __version__
+    pin = f"{project['name']} @ git+https://github.com/{SOURCE_REPO}@v{__version__}"
+    assert DEFAULT_INSTALL == pin and pin in (root / "README.md").read_text(encoding="utf-8")
+    assert f"## {__version__}" in (root / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+    assert pin in (jam.root / "requirements-jam.txt").read_text(encoding="utf-8").splitlines()
+    assert tomllib.loads((jam.root / "jamwich.toml").read_text(encoding="utf-8"))["tooling"]["install"] == pin

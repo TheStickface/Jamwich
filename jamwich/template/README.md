@@ -8,7 +8,7 @@
 
 ```bash
 python -m pip install -r requirements-jam.txt
-jamwich provision
+jamwich join
 jamwich play
 ```
 
@@ -23,6 +23,8 @@ On Windows you can also double-click [`launcher.bat`](launcher.bat) (run `.\laun
 **Keeping this section current:** if your PR changes something described above, update the affected lines in the same PR. Describe only what the PR ships, not plans.
 
 ## Adding content
+
+Tell your AI agent "add my idea": the [`add-slice` skill](.agents/skills/add-slice/SKILL.md) takes it from there to an open PR. `jamwich slice new <idea>` starts a slice from the reference one.
 
 Everything you add lives in your own folder, so parallel PRs do not conflict:
 
@@ -53,8 +55,8 @@ Every numeric field a slice registers must sit inside the caps in the `[balance]
 ## Submitting a PR
 
 1. Branch in this repo (no forks) and keep your work in your slice folder.
-2. Commit, then run `jamwich check`; it must end in `CHECK OK`.
-3. Open a PR into `@@MAIN@@` and list each separate idea in the description.
+2. Commit your slice.
+3. Run `jamwich submit --idea "..."`, repeating `--idea` for each separate idea. It runs `jamwich check`, pushes your branch and opens the PR into `@@MAIN@@`.
 4. The owner checks open PRs with `jamwich inspect`, which records the result on your PR, and lands passing ones by asking their AI agent to "inspect PR 12", which follows the [`inspect-pr` skill](.agents/skills/inspect-pr/SKILL.md).
 
 The full rules are in [`AGENTS.md`](AGENTS.md).

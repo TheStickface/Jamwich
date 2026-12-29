@@ -44,6 +44,14 @@ class EngineAdapter(Protocol):
         """Run the project's registry dump and return {kind: {id: fields}}."""
         ...
 
+    def content_ids(self, files: dict[str, str]) -> list[str]:
+        """The content ids a slice's files register, as far as they are written out literally."""
+        ...
+
+    def rename_slice(self, root: Path, files: dict[str, str], prefix: str) -> dict[str, str]:
+        """A copy of a slice's files whose content ids, and other project-wide names, start with `prefix`."""
+        ...
+
     def needs_deps(self, path: str, line: str) -> bool:
         """True when an added line pulls in a package, addon or plugin."""
         ...

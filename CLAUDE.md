@@ -31,6 +31,8 @@ pytest
 | `jamwich/board.py` | Points, `board/points.json`, `BOARD.md` |
 | `jamwich/leaderboard.py` | Leaderboard SVG, published to a `leaderboard` branch |
 | `jamwich/scaffold.py` | Creating a jam from the template and re-rendering generated files |
+| `jamwich/join.py`, `jamwich/slices.py`, `jamwich/submit.py` | The participant's commands: `join`, `slice new` (renaming is in `adapters/godot/slice_copy.py`), `submit` |
+| `jamwich/invites.py` | The message and agent prompt a host sends to friends, shared by the setup page and `invite` |
 | `jamwich/setup_repo.py` | `new`, `init`, `invite`, `render`, `doctor`; GitHub repo setup |
 | `jamwich/wizard.py` | Creating a whole jam from one set of `Options`: validation, resumable steps (`Job`), the first build by an AI agent |
 | `jamwich/agents.py` | The AI agents that can do the first build: how each is found, installed and run unattended |
@@ -50,6 +52,7 @@ pytest
 - **The ladder does run some scripts from the tree under test** (`tests/smoke_test.gd`, `tests/dump_registry.gd`, `tests/*_test.gd`). The template protects existing test files from changes; keep it that way.
 - **Untrusted text stays inert** in posted output: indented code blocks, `ci.clean()`, random `GITHUB_OUTPUT` delimiters, control characters stripped from the SVG.
 - **Nothing automatic approves, merges or awards points.** Landing is the owner's job through `/inspect-pr`.
+- **`submit` opens a PR and stops there.** It pushes only after the check passes, never force-pushes, and never labels, approves or merges.
 - **Local first.** Everything works without CI. Actions are opt-in (`[automation] actions`); `scaffold.render` writes the workflows only when it is on and removes them when it is off.
 - **The setup page is local and private.** `jamwich ui` binds to 127.0.0.1 and checks the token and `Host` on every request, because it can create repos and run programs. Paths it opens come from the job, never from the request.
 - **The first build cannot change the rules.** An agent may be able to run commands, so git history and `wizard.HANDS_OFF` files are restored and new files in `wizard.RULE_DIRS` removed, other `jamwich.toml` settings must be unchanged, and only a build that passes the ladder is committed.

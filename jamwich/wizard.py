@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any, Callable
 
-from . import agents, board, ladder, scaffold
+from . import agents, board, invites, ladder, scaffold
 from .adapters.base import get_adapter
 from .config import CONFIG_NAME, STARTERS, Config, ConfigError, load, set_value, toml_string
 from .setup_repo import default_handle, gh_text, github_commands, invite_command, run_commands
@@ -336,6 +336,7 @@ class Creation:
         self.root = Path(opts.folder).expanduser().resolve()
         self.repo = full_repo(opts, login) if opts.github else ""
         self.handles: dict[str, str] = {}
+        self.info: dict[str, Any] = {}
         taken = {STARTER, default_handle(login)}
         for friend in opts.friends:
             if friend.lower() == login.lower():
@@ -362,8 +363,8 @@ class Creation:
                 steps.append(JobStep("Invite your friends", self.invite))
         if o.install_tools:
             steps.append(JobStep("Install the jam commands", self.tools))
-        info = {"options": asdict(o), "root": str(self.root), "repo": self.repo, "handles": self.handles}
-        return Job("create", steps, info)
+        self.info = {"options": asdict(o), "root": str(self.root), "repo": self.repo, "handles": self.handles}
+        return Job("create", steps, self.info)
 
     @property
     def cfg(self) -> Config:
@@ -401,6 +402,10 @@ class Creation:
         if o.pitch:
             scaffold.describe_game(cfg, o.pitch)
         board.render(cfg, board.load(cfg))
+        if self.repo:
+            self.info["invites"] = [
+                {"login": who, "message": invites.message(cfg.name, self.repo, cfg.slices_dir, {who: handle})}
+                for who, handle in self.handles.items()]
         print(f"Created {cfg.name} in {self.root}")
 
     def engine(self) -> None:

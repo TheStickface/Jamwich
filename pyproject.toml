@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jamwich"
-version = "0.1.0"
+version = "0.2.0"
 description = "Run a vibecode game jam with friends: isolated slices, PR gates, an optional AI inspector and a points board."
 readme = "README.md"
 requires-python = ">=3.11"

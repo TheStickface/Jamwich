@@ -1,6 +1,6 @@
 """Jamwich: run a vibecode game jam with friends."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 # Where jam repos install this tooling from until it is published to a package index.
 SOURCE_REPO = "TheStickface/Jamwich"
